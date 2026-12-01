@@ -13,6 +13,10 @@ spec:
       resource: users
     verbs: [create]
 ---
+# Sent on sign-up, and again whenever the User changes, so RudderStack holds
+# the current email. object is the API server's response, so a patch that
+# changes only the email still carries the whole User. Status updates are
+# subresource requests, which rules never match.
 apiVersion: analytics.miloapis.com/v1alpha1
 kind: TrackingRule
 metadata:
@@ -25,7 +29,7 @@ spec:
     resource:
       group: iam.miloapis.com
       resource: users
-    verbs: [create]
+    verbs: [create, update, patch]
   properties:
     - name: email
       expression: object.spec.email

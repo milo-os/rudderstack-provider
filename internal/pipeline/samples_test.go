@@ -395,3 +395,51 @@ func TestSampleDNSRecordSetsByPlatformAreSkipped(t *testing.T) {
 		}
 	}
 }
+
+// userRequest is a request on the User named person, made by that user.
+func userRequest(verb, subresource string, object map[string]any) map[string]any {
+	const person = "357579376847498522"
+	return map[string]any{
+		"verb":           verb,
+		"user":           map[string]any{"username": "new@example.com", "uid": person},
+		"userAgent":      "Mozilla/5.0",
+		"objectRef":      map[string]any{"apiGroup": "iam.miloapis.com", "resource": "users", "name": person, "subresource": subresource},
+		"responseStatus": map[string]any{"code": 200},
+		"responseObject": object,
+		"annotations":    nil,
+	}
+}
+
+func TestSampleEmailChangeIsIdentified(t *testing.T) {
+	user := map[string]any{
+		"metadata": map[string]any{"name": "357579376847498522"},
+		"spec":     map[string]any{"email": "new@example.com", "givenName": "Ada"},
+	}
+	for _, verb := range []string{"update", "patch"} {
+		t.Run(verb, func(t *testing.T) {
+			p, sub := sampleProcessor(t)
+			p.Handle(auditMsg(t, userRequest(verb, "", user)))
+
+			c := callFor(t, sub, "")
+			if c.Type != rudderstack.TypeIdentify || c.UserID != "357579376847498522" || c.Traits["email"] != "new@example.com" {
+				t.Fatalf("call = %+v, want identify for the user with the new email", c)
+			}
+			if got := events(sub); slices.Contains(got, "Signed Up") {
+				t.Fatalf("events = %v, an update is not a sign-up", got)
+			}
+		})
+	}
+}
+
+func TestSampleUserStatusUpdateIsNotIdentified(t *testing.T) {
+	p, sub := sampleProcessor(t)
+	p.Handle(auditMsg(t, userRequest("update", "status", map[string]any{
+		"metadata": map[string]any{"name": "357579376847498522"},
+		"spec":     map[string]any{"email": "new@example.com"},
+	})))
+	for _, c := range sub.calls {
+		if c.Type == rudderstack.TypeIdentify {
+			t.Fatalf("calls = %+v, want no identify for a status update", sub.calls)
+		}
+	}
+}
