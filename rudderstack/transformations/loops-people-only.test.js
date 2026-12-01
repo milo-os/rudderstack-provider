@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { test } from "node:test";
 
 import { transformEvent } from "./loops-people-only.js";
@@ -24,6 +25,9 @@ const dropped = {
   "a machine account's identify": { type: "identify", userId: machine, traits: {} },
   "a page call": { type: "page", userId: person },
   "an event without a userId": { type: "track", event: "Domain Added", properties: { changeSource: "human" } },
+  "an event with an empty userId": { type: "track", event: "Domain Added", userId: "", properties: { changeSource: "human" } },
+  "a track whose changeSource is null": { type: "track", event: "Domain Added", userId: person, properties: { changeSource: null } },
+  "a call without a type": { event: "Domain Added", userId: person, properties: { changeSource: "human" } },
 };
 
 for (const [name, event] of Object.entries(kept)) {
@@ -37,3 +41,9 @@ for (const [name, event] of Object.entries(dropped)) {
     assert.equal(transformEvent(structuredClone(event)), null);
   });
 }
+
+// The first line is how someone tells which version the dashboard runs.
+test("starts with its name and version", () => {
+  const source = readFileSync(new URL("./loops-people-only.js", import.meta.url), "utf8");
+  assert.match(source.split("\n")[0], /^\/\/ loops-people-only, version \d+$/);
+});

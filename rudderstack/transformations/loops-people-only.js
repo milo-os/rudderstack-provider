@@ -1,3 +1,8 @@
+// loops-people-only, version 1
+// Source: https://github.com/milo-os/rudderstack-provider/blob/main/rudderstack/transformations/loops-people-only.js
+// Bump the version on every change. The copy in the RudderStack dashboard
+// should carry the same first line.
+//
 // Loops keeps one contact per person, keyed by their Milo user ID, and
 // rejects any call it cannot match to a contact with "Contact not found".
 // Send it only calls about a person: their identify calls, and the track

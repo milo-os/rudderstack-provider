@@ -23,7 +23,16 @@ Node.js's built-in test runner. CI runs them when this directory changes.
 
 ## Changing a transformation
 
-1. Change the file and its tests here, and merge the pull request.
-2. In the dashboard, open the transformation, paste the new code, use
+1. Change the file and its tests here, bump the version on its first line,
+   and merge the pull request.
+2. In the dashboard, open the transformation, paste the whole file, use
    **Run Test** with a sample event, and save.
 3. Watch the destination's Event Failures and Live Events for the change.
+
+To check which version Loops runs, compare the first line of the dashboard
+copy with the first line of the file on `main`.
+
+A test in `internal/pipeline` fails if a track rule in `config/rules` sent
+under a userId neither sets `changeSource` nor matches only requests a
+person made. The Loops transformation relies on that: it passes a track
+event without `changeSource` as caused by a person.
