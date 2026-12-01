@@ -28,11 +28,23 @@ func sampleProcessor(t *testing.T) (*Processor, *recordingSubmitter) {
 		t.Fatal(err)
 	}
 	store := rules.NewStore(env)
+	for _, rule := range catalogRules(t) {
+		if err := store.Upsert(rule); err != nil {
+			t.Fatalf("%s: %v", rule.Name, err)
+		}
+	}
+	sub := &recordingSubmitter{}
+	return &Processor{Rules: store, Batcher: sub, Orgs: testOrgs(), Limiter: &fakeLimiter{}, Log: logr.Discard()}, sub
+}
 
+// catalogRules decodes every TrackingRule in config/rules.
+func catalogRules(t *testing.T) []*analyticsv1alpha1.TrackingRule {
+	t.Helper()
 	files, err := filepath.Glob(filepath.Join("..", "..", "config", "rules", "*.yaml"))
 	if err != nil {
 		t.Fatal(err)
 	}
+	var all []*analyticsv1alpha1.TrackingRule
 	for _, file := range files {
 		if filepath.Base(file) == "kustomization.yaml" {
 			continue
@@ -49,14 +61,14 @@ func sampleProcessor(t *testing.T) (*Processor, *recordingSubmitter) {
 			} else if err != nil {
 				t.Fatalf("%s: %v", file, err)
 			}
-			if err := store.Upsert(rule); err != nil {
-				t.Fatalf("%s: %s: %v", file, rule.Name, err)
-			}
+			all = append(all, rule)
 		}
 		_ = f.Close()
 	}
-	sub := &recordingSubmitter{}
-	return &Processor{Rules: store, Batcher: sub, Orgs: testOrgs(), Limiter: &fakeLimiter{}, Log: logr.Discard()}, sub
+	if len(all) == 0 {
+		t.Fatal("no TrackingRules found in config/rules")
+	}
+	return all
 }
 
 func projectScope(name string) map[string]any {

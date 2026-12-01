@@ -182,6 +182,14 @@ their rows as `identify` and `group` traits to the marketing tool. If the plan
 does not include reverse ETL, the marketing tool can read the tables from
 BigQuery directly instead.
 
+The marketing tool, Loops, also receives the provider's events directly. Loops
+keeps one contact per person, keyed by the Milo user ID, and rejects anything
+it cannot match. The Loops destination therefore runs a RudderStack
+transformation that passes only `identify` calls and the `track` events a
+person caused, and drops `group` calls, organization-level events, machine
+accounts and platform activity. BigQuery has no transformation and keeps every
+event. The code lives in [`rudderstack/transformations`](../rudderstack/transformations).
+
 ### Why not RudderStack Profiles
 
 Profiles computes the same kind of features inside RudderStack, but it is not
