@@ -62,7 +62,7 @@ func onlyPeople(conds []analyticsv1alpha1.Condition) bool {
 
 func TestOnlyPeople(t *testing.T) {
 	cond := func(exprs ...string) []analyticsv1alpha1.Condition {
-		var cs []analyticsv1alpha1.Condition
+		cs := make([]analyticsv1alpha1.Condition, 0, len(exprs))
 		for _, e := range exprs {
 			cs = append(cs, analyticsv1alpha1.Condition{Name: "c", Expression: e})
 		}
