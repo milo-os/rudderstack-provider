@@ -298,7 +298,8 @@ on 2026-11-25. A one-off job writes it in three parts: users and organizations
 from Milo, a replay of the activity system's audit history from 2026-01-18, and
 a snapshot of resources that existed before that history began. It sends to
 BigQuery only, never to Loops, and runs before milestones are switched on for
-marketing. The design is in [backfill.md](backfill.md).
+marketing. Milestones reached before that activation are recorded but never
+sent. The design is in [backfill.md](backfill.md).
 
 ## Deployment
 
