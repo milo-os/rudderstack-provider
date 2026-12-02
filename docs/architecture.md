@@ -112,7 +112,7 @@ event carries:
 
 | Event | Source | Feeds |
 |---|---|---|
-| `Signed Up` + `identify` (email) | `iam.miloapis.com/users` create | Sign up |
+| `Signed Up` + `identify` (email) | `iam.miloapis.com/users` create; `identify` also on update and patch | Sign up; current email |
 | `Project Created` / `Project Deleted` | `resourcemanager.miloapis.com/projects` | First project |
 | `Domain Added` / `Domain Removed` | `networking.datumapis.com/domains` | First, >3 (user), >10 (org), removes domains |
 | `Proxy Added` / `Proxy Removed` | `networking.datumapis.com/httpproxies` | First proxy, ALB added (the console's "ALB" is an HTTPProxy) |
@@ -274,7 +274,9 @@ is consuming.
   stripe-provider confirming a card), so the call is not attributed to the
   controller's account. Such calls are about the organization in `groupId`.
 - Sign-up sends `identify` with the user's email, which is approved for
-  RudderStack.
+  RudderStack. Every later update or patch of the User sends it again, so
+  RudderStack and the warehouse hold the current email. Loops also gets email
+  changes from loops-provider, which syncs the user's Contact.
 - `groupId` is the organization the request was made in: the scope itself
   when it is an organization, or the project's owner when it is a project. A
   rule's `groupId` expression overrides it, which `group` calls for a new
