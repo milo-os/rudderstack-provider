@@ -295,11 +295,13 @@ is consuming.
 
 ## Backfill
 
-The milestone counts need the resources customers created before launch. A
-one-off job lists existing resources and sends their "added" events with the
-resource's `creationTimestamp` as `originalTimestamp` and `backfill/<uid>` as
-`messageId`, plus `identify` and `group` for existing users and
-organizations. It runs once, before milestones are switched on for marketing.
+The milestone counts need the history from before production started sending
+on 2026-11-25. A one-off job writes it in three parts: users and organizations
+from Milo, a replay of the activity system's audit history from 2026-01-18, and
+a snapshot of resources that existed before that history began. It sends to
+BigQuery only, never to Loops, and runs before milestones are switched on for
+marketing. Milestones reached before that activation are recorded but never
+sent. The design is in [backfill.md](backfill.md).
 
 ## Deployment
 
@@ -369,7 +371,7 @@ verify them. No webhook server runs and no certificate is generated.
 | 5b | Staging in dry-run: Milo CRD, rules and least-privilege RBAC; manager, NACK consumer and KV bucket | In review (datum-cloud/infra#9648) |
 | 5c | BigQuery `product_analytics` dataset, RudderStack loader service account and GCS staging bucket (Pulumi, `infra/gcp`) | Next |
 | 5d | Write key ExternalSecret, `DRY_RUN=false`; production overlay | |
-| 6 | Backfill job | |
+| 6 | Backfill job: users and organizations, audit replay, pre-history snapshot ([design](backfill.md)) | Design |
 | 7 | Milestone scheduled queries and their Pulumi schedules (`infra/gcp`); reverse ETL to the marketing tool | |
 
 ## What changed from the original plan
