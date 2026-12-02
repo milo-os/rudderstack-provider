@@ -97,9 +97,15 @@ sends the object's add, built from the event's object:
   carries it, otherwise the boundary.
 - messageId is `backfill/<object uid>/<rule>`, the same key the snapshot uses.
   An object that predates the boundary and still exists is found by both, and
-  the shared messageId keeps one add. The UID comes from the event's object or
-  `objectRef.uid`; when neither has it, the key is the project, resource,
-  namespace and name.
+  the shared messageId keeps one add. The UID is found in this order:
+  1. the event's object, or `objectRef.uid`;
+  2. otherwise, today's object with the same project, resource, namespace and
+     name, if it was created before the boundary. The snapshot already lists
+     today's objects, so this is a lookup, not another read. An object of the
+     same name created after the boundary is a different object and is not
+     used;
+  3. otherwise the object is gone, and the snapshot never sees it, so the key
+     is the project, resource, namespace and name.
 - Marked `backfill: "boundary"`, and counted for the organization only, like
   the snapshot.
 
@@ -199,17 +205,20 @@ those tables to Loops must not treat them as new.
 
 ## Acceptance tests
 
-Both run against recorded audit events in the backfill's tests, and again on
-production data before marketing is turned on.
+Each test runs against recorded data in the tests of the part it covers, and
+again on production data before marketing is turned on.
 
-1. **A deletion across the boundary leaves the right count.** A domain
-   created on 2026-01-10 and deleted on 2026-02-01: the replay sends a boundary
-   add, then the remove. The domain contributes 0 to its organization's final
-   count, not -1.
-2. **Turning marketing on sends no historical email.** Customer A's first
-   domain was added before the activation time; customer B's first domain is
-   added after it. On activation, A gets 0 events and B gets exactly 1. A
-   retry of the same sync sends 0 more to either.
+1. **A deletion across the boundary leaves the right count** (backfill). A
+   domain created on 2026-01-10 and deleted on 2026-02-01: the replay sends a
+   boundary add, then the remove. The domain contributes 0 to its
+   organization's final count, not -1. Two variants cover the UID lookup: a
+   surviving object whose first replayed event has no UID gets one add, shared
+   with the snapshot; and a same-named object created after the boundary does
+   not lend its UID.
+2. **Turning marketing on sends no historical email** (Loops sync, phase 7).
+   Customer A's first domain was added before the activation time; customer
+   B's first domain is added after it. On activation, A gets 0 events and B
+   gets exactly 1. A retry of the same sync sends 0 more to either.
 
 ## Running it
 
@@ -219,8 +228,10 @@ image with a `backfill` subcommand.
 1. **Dry run**: reads everything and sends nothing. Logs, per rule and month,
    how many calls it would send and how long each day took to read. This
    sizes the RudderStack bill and the real run before anything is sent.
-2. **Part 1, then Part 3, then Part 2.** The order does not matter to the
-   queries; this order makes the smallest parts checkable first.
+2. **Part 1, then Part 3, then Part 2.** Part 3 comes before the replay
+   because the replay looks up its list of today's objects for UIDs. The order
+   does not matter to the queries, and it makes the smallest parts checkable
+   first.
 3. **Verify** (below), then turn milestones on.
 
 ## Verification
