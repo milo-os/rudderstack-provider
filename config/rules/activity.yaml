@@ -15,6 +15,22 @@ spec:
       - name: human-datumctl
         expression: 'userAgent.startsWith("datumctl/") && actor.kind == "user"'
 ---
+# datum-mcp sends this user agent on every request it makes on the user's
+# behalf. Mirrors datumctl-used: a distinct agent-readiness signal for email 2
+# ("Connect your agent"), which also exits on datumctl Used.
+apiVersion: analytics.miloapis.com/v1alpha1
+kind: TrackingRule
+metadata:
+  name: mcp-used
+spec:
+  event: MCP Used
+  limit: OncePerDay
+  match:
+    verbs: [get, list, watch, create, update, patch, delete]
+    conditions:
+      - name: human-mcp
+        expression: 'userAgent.startsWith("datum-mcp/") && actor.kind == "user"'
+---
 apiVersion: analytics.miloapis.com/v1alpha1
 kind: TrackingRule
 metadata:

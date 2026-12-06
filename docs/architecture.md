@@ -127,6 +127,7 @@ event carries:
 | `Payment Method Started` / `Payment Method Removed` | `billing.miloapis.com/paymentmethods` create/delete (the user starts adding a card) | Payment intent; abandoned cards with no later Attached |
 | `Payment Method Attached` (org; `anonymousId` = org) | Core `Event` with reason `PaymentMethodAttached`, recorded by stripe-provider when Stripe first confirms the card | Payment information completed |
 | `datumctl Used` (once per day) | Any request by a person (`actor.kind == "user"`) with a `datumctl/` user agent | First datumctl access, frequent / active datumctl user |
+| `MCP Used` (once per day) | Any request by a person (`actor.kind == "user"`) with a `datum-mcp/` user agent | Agent-ready without datumctl (email 2 exit) |
 | `Active` (once per day) | Any request by a person (`actor.kind == "user"`) | Inactivity > 14 days |
 | `group` (`name`, `displayName`) | `resourcemanager.miloapis.com/organizations` create/update | Org-level milestones |
 
@@ -400,3 +401,4 @@ chosen; see [Why not RudderStack Profiles](#why-not-rudderstack-profiles).
 | Desktop app downloaded | Not visible to the control plane; track on the download page |
 | Frequent / active datumctl user | Definition needed (lives in the milestone SQL) |
 | Galactic usage | Definition needed |
+| `MCP Used` | Needs datum-mcp to send a `datum-mcp/<version>` user agent on every request |

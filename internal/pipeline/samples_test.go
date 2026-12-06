@@ -322,6 +322,27 @@ func TestSampleActivitySignalsAreLimited(t *testing.T) {
 	}
 }
 
+func TestSampleMCPUsedIsLimited(t *testing.T) {
+	// A human request through datum-mcp sends MCP Used and Active once a day,
+	// but not datumctl Used.
+	p, sub := sampleProcessor(t)
+	p.Handle(auditMsg(t, map[string]any{
+		"verb":      "list",
+		"objectRef": nil,
+		"userAgent": "datum-mcp/v0.1.0",
+	}))
+	p.Handle(auditMsg(t, map[string]any{
+		"auditID":   "a2",
+		"verb":      "list",
+		"objectRef": nil,
+		"userAgent": "datum-mcp/v0.1.0",
+	}))
+
+	if got := events(sub); !slices.Equal(got, []string{"Active", "MCP Used"}) {
+		t.Fatalf("events = %v, want Active and MCP Used once each", got)
+	}
+}
+
 func TestSampleConsoleRequestIsActiveOnly(t *testing.T) {
 	p, sub := sampleProcessor(t)
 	p.Handle(auditMsg(t, map[string]any{"verb": "list", "objectRef": nil, "userAgent": "Mozilla/5.0"}))
