@@ -1,5 +1,11 @@
 # A Gateway Route is the standard Gateway API HTTPRoute, which Datum's ALBs
 # use to direct traffic; intent "AI traffic" and activation.
+#
+# network-services-operator's HTTPProxy controller creates and deletes an
+# HTTPRoute itself for every HTTPProxy (Proxy Added/Removed), as a system
+# actor, so both rules skip platform actors the same way dnsrecordsets.yaml
+# does: without it, every Proxy Added would double as a Gateway Route Added
+# nobody wrote by hand.
 apiVersion: analytics.miloapis.com/v1alpha1
 kind: TrackingRule
 metadata:
@@ -11,6 +17,9 @@ spec:
       group: gateway.networking.k8s.io
       resource: httproutes
     verbs: [create]
+    conditions:
+      - name: not-platform
+        expression: 'actor.kind != "system"'
   properties:
     - name: name
       expression: objectRef.name
@@ -32,6 +41,9 @@ spec:
       group: gateway.networking.k8s.io
       resource: httproutes
     verbs: [delete]
+    conditions:
+      - name: not-platform
+        expression: 'actor.kind != "system"'
   properties:
     - name: name
       expression: objectRef.name

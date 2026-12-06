@@ -374,6 +374,45 @@ func TestSampleOrganizationTraits(t *testing.T) {
 	}
 }
 
+func TestSampleGatewayRoutesByPlatformAreSkipped(t *testing.T) {
+	// network-services-operator's HTTPProxy controller creates and deletes
+	// an HTTPRoute itself for every HTTPProxy, as a system actor. Neither
+	// side of that is sent, so Added and Removed stay paired. Machine
+	// accounts are customers and still count.
+	for _, tc := range []struct {
+		username, want string
+	}{
+		{"system:control@networking.datumapis.com", ""},
+		{"ci-p8emii@project-zdhcz.iam.datumapis.com", "automation"},
+	} {
+		for _, v := range []struct{ verb, event string }{
+			{"create", "Gateway Route Added"},
+			{"delete", "Gateway Route Removed"},
+		} {
+			t.Run(tc.username+"/"+v.verb, func(t *testing.T) {
+				p, sub := sampleProcessor(t)
+				p.ServiceAccountEmailSuffix = "iam.datumapis.com"
+				p.Handle(auditMsg(t, map[string]any{
+					"verb":        v.verb,
+					"user":        map[string]any{"username": tc.username, "uid": "x1"},
+					"objectRef":   map[string]any{"apiGroup": "gateway.networking.k8s.io", "resource": "httproutes", "namespace": "default", "name": "r1"},
+					"annotations": projectScope("p2"),
+				}))
+
+				if tc.want == "" {
+					if slices.Contains(events(sub), v.event) {
+						t.Fatalf("events = %v, want no %q for a platform actor", events(sub), v.event)
+					}
+					return
+				}
+				if c := callFor(t, sub, v.event); c.Properties["changeSource"] != tc.want {
+					t.Fatalf("changeSource = %v, want %v", c.Properties["changeSource"], tc.want)
+				}
+			})
+		}
+	}
+}
+
 func TestSampleMachineAccountIsNotAUser(t *testing.T) {
 	// A customer's CI pipeline running datumctl as a machine account.
 	p, sub := sampleProcessor(t)
