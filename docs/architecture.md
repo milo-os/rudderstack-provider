@@ -98,9 +98,12 @@ Every "added" event has a matching "removed" event so the milestone queries
 can compute current counts. These rules match every actor, not only humans: resources are
 often removed by the system (deleting a project makes the garbage collector
 delete its resources), and a missed removal would leave a count too high for
-good. The exception is DNS record sets, which platform controllers create and
-delete in volume (zone defaults, external-dns records for proxies): both
-rules skip `system` actors, so the pair stays balanced. Internal test
+good. The exception is resources platform controllers create and delete in
+volume on a customer's behalf: DNS record sets (zone defaults, external-dns
+records for proxies) and Gateway Routes (network-services-operator's
+HTTPProxy controller creates and deletes an HTTPRoute for every HTTPProxy).
+Both rules in each pair skip `system` actors, so the pair stays balanced.
+Internal test
 accounts are dropped before any rule by `EXCLUDE_*` (see Deployment). Each
 event carries:
 
@@ -112,12 +115,14 @@ event carries:
 
 | Event | Source | Feeds |
 |---|---|---|
-| `Signed Up` + `identify` (email) | `iam.miloapis.com/users` create; `identify` also on update and patch | Sign up; current email |
+| `Signed Up` + `identify` (email, firstName, lastName) | `iam.miloapis.com/users` create; `identify` also on update and patch | Sign up; current email and name |
 | `Project Created` / `Project Deleted` | `resourcemanager.miloapis.com/projects` | First project |
 | `Domain Added` / `Domain Removed` | `networking.datumapis.com/domains` | First, >3 (user), >10 (org), removes domains |
 | `Proxy Added` / `Proxy Removed` | `networking.datumapis.com/httpproxies` | First proxy, ALB added (the console's "ALB" is an HTTPProxy) |
 | `Workload Deployed` / `Workload Removed` | `compute.datumapis.com/workloads` | Deployed compute, >10 workloads, spins down compute |
 | `Contributor Added` / `Contributor Removed` | `resourcemanager.miloapis.com/organizationmemberships` | Add contributor, >10 teammates |
+| `Invitation Sent` | `iam.miloapis.com/userinvitations` create | Bring a teammate; exits on `Contributor Added` |
+| `Gateway Route Added` / `Gateway Route Removed` | `gateway.networking.k8s.io/httproutes` | AI traffic intent, ALB activation |
 | `DNS Zone Added` / `DNS Zone Removed` | `dns.networking.miloapis.com/dnszones` | First zone, >5, >15 org, removes zones |
 | `Network Load Balancer Added` / `Network Load Balancer Removed` | `networking.datumapis.com/networkloadbalancers` | Layer-4 load balancer adoption |
 | `Tunnel Added` / `Tunnel Removed` | `networking.datumapis.com/connectors` | >4 active tunnels |
@@ -127,6 +132,7 @@ event carries:
 | `Payment Method Started` / `Payment Method Removed` | `billing.miloapis.com/paymentmethods` create/delete (the user starts adding a card) | Payment intent; abandoned cards with no later Attached |
 | `Payment Method Attached` (org; `anonymousId` = org) | Core `Event` with reason `PaymentMethodAttached`, recorded by stripe-provider when Stripe first confirms the card | Payment information completed |
 | `datumctl Used` (once per day) | Any request by a person (`actor.kind == "user"`) with a `datumctl/` user agent | First datumctl access, frequent / active datumctl user |
+| `MCP Used` (once per day) | Any request by a person (`actor.kind == "user"`) with a `datum-mcp/` user agent | Agent-ready without datumctl (email 2 exit) |
 | `Active` (once per day) | Any request by a person (`actor.kind == "user"`) | Inactivity > 14 days |
 | `group` (`name`, `displayName`) | `resourcemanager.miloapis.com/organizations` create/update | Org-level milestones |
 
@@ -400,3 +406,5 @@ chosen; see [Why not RudderStack Profiles](#why-not-rudderstack-profiles).
 | Desktop app downloaded | Not visible to the control plane; track on the download page |
 | Frequent / active datumctl user | Definition needed (lives in the milestone SQL) |
 | Galactic usage | Definition needed |
+| `MCP Used` | Needs datum-mcp to send a `datum-mcp/<version>` user agent on every request |
+| Domain nameserver provider | Nameservers live in `Domain.status`, set by the status subresource, which rules never match (see `matchesRequest`). Needs the domain controller to record detection as a core `Event` (the `Payment Method Attached` pattern), not a `Domain Added` property |

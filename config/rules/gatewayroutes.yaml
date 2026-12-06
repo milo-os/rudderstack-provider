@@ -1,0 +1,55 @@
+# A Gateway Route is the standard Gateway API HTTPRoute, which Datum's ALBs
+# use to direct traffic; intent "AI traffic" and activation.
+#
+# network-services-operator's HTTPProxy controller creates and deletes an
+# HTTPRoute itself for every HTTPProxy (Proxy Added/Removed), as a system
+# actor, so both rules skip platform actors the same way dnsrecordsets.yaml
+# does: without it, every Proxy Added would double as a Gateway Route Added
+# nobody wrote by hand.
+apiVersion: analytics.miloapis.com/v1alpha1
+kind: TrackingRule
+metadata:
+  name: gateway-route-added
+spec:
+  event: Gateway Route Added
+  match:
+    resource:
+      group: gateway.networking.k8s.io
+      resource: httproutes
+    verbs: [create]
+    conditions:
+      - name: not-platform
+        expression: 'actor.kind != "system"'
+  properties:
+    - name: name
+      expression: objectRef.name
+    - name: namespace
+      expression: objectRef.namespace
+    - name: project
+      expression: 'tenant.type in ["project", "Project"] ? tenant.name : ""'
+    - name: changeSource
+      expression: 'actor.kind == "user" ? "human" : actor.kind == "serviceaccount" ? "automation" : "system"'
+---
+apiVersion: analytics.miloapis.com/v1alpha1
+kind: TrackingRule
+metadata:
+  name: gateway-route-removed
+spec:
+  event: Gateway Route Removed
+  match:
+    resource:
+      group: gateway.networking.k8s.io
+      resource: httproutes
+    verbs: [delete]
+    conditions:
+      - name: not-platform
+        expression: 'actor.kind != "system"'
+  properties:
+    - name: name
+      expression: objectRef.name
+    - name: namespace
+      expression: objectRef.namespace
+    - name: project
+      expression: 'tenant.type in ["project", "Project"] ? tenant.name : ""'
+    - name: changeSource
+      expression: 'actor.kind == "user" ? "human" : actor.kind == "serviceaccount" ? "automation" : "system"'

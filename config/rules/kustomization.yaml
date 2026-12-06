@@ -28,5 +28,7 @@ resources:
 - payments.yaml
 - workloads.yaml
 - contributors.yaml
+- gatewayroutes.yaml
+- invitations.yaml
 - activity.yaml
 # +kubebuilder:scaffold:manifestskustomizesamples

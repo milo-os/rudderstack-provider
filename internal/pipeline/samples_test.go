@@ -159,6 +159,9 @@ func TestSampleProjectResourcesAddedAndRemoved(t *testing.T) {
 		{"iam.miloapis.com", "serviceaccounts", "delete", "Service Account Deleted"},
 		{"identity.miloapis.com", "serviceaccountkeys", "create", "Service Account Key Created"},
 		{"identity.miloapis.com", "serviceaccountkeys", "delete", "Service Account Key Deleted"},
+		{"gateway.networking.k8s.io", "httproutes", "create", "Gateway Route Added"},
+		{"gateway.networking.k8s.io", "httproutes", "delete", "Gateway Route Removed"},
+		{"iam.miloapis.com", "userinvitations", "create", "Invitation Sent"},
 	}
 	for _, tc := range cases {
 		t.Run(tc.event, func(t *testing.T) {
@@ -322,6 +325,27 @@ func TestSampleActivitySignalsAreLimited(t *testing.T) {
 	}
 }
 
+func TestSampleMCPUsedIsLimited(t *testing.T) {
+	// A human request through datum-mcp sends MCP Used and Active once a day,
+	// but not datumctl Used.
+	p, sub := sampleProcessor(t)
+	p.Handle(auditMsg(t, map[string]any{
+		"verb":      "list",
+		"objectRef": nil,
+		"userAgent": "datum-mcp/v0.1.0",
+	}))
+	p.Handle(auditMsg(t, map[string]any{
+		"auditID":   "a2",
+		"verb":      "list",
+		"objectRef": nil,
+		"userAgent": "datum-mcp/v0.1.0",
+	}))
+
+	if got := events(sub); !slices.Equal(got, []string{"Active", "MCP Used"}) {
+		t.Fatalf("events = %v, want Active and MCP Used once each", got)
+	}
+}
+
 func TestSampleConsoleRequestIsActiveOnly(t *testing.T) {
 	p, sub := sampleProcessor(t)
 	p.Handle(auditMsg(t, map[string]any{"verb": "list", "objectRef": nil, "userAgent": "Mozilla/5.0"}))
@@ -347,6 +371,45 @@ func TestSampleOrganizationTraits(t *testing.T) {
 	c := callFor(t, sub, "")
 	if c.Type != rudderstack.TypeGroup || c.GroupID != "globex" || c.Traits["displayName"] != "Globex Corp" || c.Traits["name"] != "globex" {
 		t.Fatalf("call = %+v", c)
+	}
+}
+
+func TestSampleGatewayRoutesByPlatformAreSkipped(t *testing.T) {
+	// network-services-operator's HTTPProxy controller creates and deletes
+	// an HTTPRoute itself for every HTTPProxy, as a system actor. Neither
+	// side of that is sent, so Added and Removed stay paired. Machine
+	// accounts are customers and still count.
+	for _, tc := range []struct {
+		username, want string
+	}{
+		{"system:control@networking.datumapis.com", ""},
+		{"ci-p8emii@project-zdhcz.iam.datumapis.com", "automation"},
+	} {
+		for _, v := range []struct{ verb, event string }{
+			{"create", "Gateway Route Added"},
+			{"delete", "Gateway Route Removed"},
+		} {
+			t.Run(tc.username+"/"+v.verb, func(t *testing.T) {
+				p, sub := sampleProcessor(t)
+				p.ServiceAccountEmailSuffix = "iam.datumapis.com"
+				p.Handle(auditMsg(t, map[string]any{
+					"verb":        v.verb,
+					"user":        map[string]any{"username": tc.username, "uid": "x1"},
+					"objectRef":   map[string]any{"apiGroup": "gateway.networking.k8s.io", "resource": "httproutes", "namespace": "default", "name": "r1"},
+					"annotations": projectScope("p2"),
+				}))
+
+				if tc.want == "" {
+					if slices.Contains(events(sub), v.event) {
+						t.Fatalf("events = %v, want no %q for a platform actor", events(sub), v.event)
+					}
+					return
+				}
+				if c := callFor(t, sub, v.event); c.Properties["changeSource"] != tc.want {
+					t.Fatalf("changeSource = %v, want %v", c.Properties["changeSource"], tc.want)
+				}
+			})
+		}
 	}
 }
 
@@ -425,7 +488,7 @@ func userRequest(verb, subresource string, object map[string]any) map[string]any
 func TestSampleEmailChangeIsIdentified(t *testing.T) {
 	user := map[string]any{
 		"metadata": map[string]any{"name": "357579376847498522"},
-		"spec":     map[string]any{"email": "new@example.com", "givenName": "Ada"},
+		"spec":     map[string]any{"email": "new@example.com", "givenName": "Ada", "familyName": "Lovelace"},
 	}
 	for _, verb := range []string{"update", "patch"} {
 		t.Run(verb, func(t *testing.T) {
@@ -433,13 +496,28 @@ func TestSampleEmailChangeIsIdentified(t *testing.T) {
 			p.Handle(auditMsg(t, userRequest(verb, "", user)))
 
 			c := callFor(t, sub, "")
-			if c.Type != rudderstack.TypeIdentify || c.UserID != "357579376847498522" || c.Traits["email"] != "new@example.com" {
-				t.Fatalf("call = %+v, want identify for the user with the new email", c)
+			if c.Type != rudderstack.TypeIdentify || c.UserID != "357579376847498522" ||
+				c.Traits["email"] != "new@example.com" || c.Traits["firstName"] != "Ada" || c.Traits["lastName"] != "Lovelace" {
+				t.Fatalf("call = %+v, want identify for the user with the new email and name", c)
 			}
 			if got := events(sub); slices.Contains(got, "Signed Up") {
 				t.Fatalf("events = %v, an update is not a sign-up", got)
 			}
 		})
+	}
+}
+
+func TestSampleIdentifyWithoutNameLeavesItEmpty(t *testing.T) {
+	// A User without givenName/familyName (both optional) still identifies.
+	p, sub := sampleProcessor(t)
+	p.Handle(auditMsg(t, userRequest("update", "", map[string]any{
+		"metadata": map[string]any{"name": "357579376847498522"},
+		"spec":     map[string]any{"email": "new@example.com"},
+	})))
+
+	c := callFor(t, sub, "")
+	if c.Traits["firstName"] != "" || c.Traits["lastName"] != "" {
+		t.Fatalf("traits = %+v, want empty firstName/lastName", c.Traits)
 	}
 }
 
