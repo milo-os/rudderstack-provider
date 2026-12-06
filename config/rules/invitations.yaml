@@ -1,0 +1,23 @@
+# Email 8 ("Bring a teammate"). Contributor Added (contributors.yaml) already
+# covers the exit, so there is no Invitation Removed.
+apiVersion: analytics.miloapis.com/v1alpha1
+kind: TrackingRule
+metadata:
+  name: invitation-sent
+spec:
+  event: Invitation Sent
+  subject: Organization
+  match:
+    resource:
+      group: iam.miloapis.com
+      resource: userinvitations
+    verbs: [create]
+  properties:
+    - name: name
+      expression: objectRef.name
+    - name: namespace
+      expression: objectRef.namespace
+    - name: project
+      expression: 'tenant.type in ["project", "Project"] ? tenant.name : ""'
+    - name: changeSource
+      expression: 'actor.kind == "user" ? "human" : actor.kind == "serviceaccount" ? "automation" : "system"'

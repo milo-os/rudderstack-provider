@@ -1,0 +1,43 @@
+# A Gateway Route is the standard Gateway API HTTPRoute, which Datum's ALBs
+# use to direct traffic; intent "AI traffic" and activation.
+apiVersion: analytics.miloapis.com/v1alpha1
+kind: TrackingRule
+metadata:
+  name: gateway-route-added
+spec:
+  event: Gateway Route Added
+  match:
+    resource:
+      group: gateway.networking.k8s.io
+      resource: httproutes
+    verbs: [create]
+  properties:
+    - name: name
+      expression: objectRef.name
+    - name: namespace
+      expression: objectRef.namespace
+    - name: project
+      expression: 'tenant.type in ["project", "Project"] ? tenant.name : ""'
+    - name: changeSource
+      expression: 'actor.kind == "user" ? "human" : actor.kind == "serviceaccount" ? "automation" : "system"'
+---
+apiVersion: analytics.miloapis.com/v1alpha1
+kind: TrackingRule
+metadata:
+  name: gateway-route-removed
+spec:
+  event: Gateway Route Removed
+  match:
+    resource:
+      group: gateway.networking.k8s.io
+      resource: httproutes
+    verbs: [delete]
+  properties:
+    - name: name
+      expression: objectRef.name
+    - name: namespace
+      expression: objectRef.namespace
+    - name: project
+      expression: 'tenant.type in ["project", "Project"] ? tenant.name : ""'
+    - name: changeSource
+      expression: 'actor.kind == "user" ? "human" : actor.kind == "serviceaccount" ? "automation" : "system"'

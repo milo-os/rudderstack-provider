@@ -159,6 +159,9 @@ func TestSampleProjectResourcesAddedAndRemoved(t *testing.T) {
 		{"iam.miloapis.com", "serviceaccounts", "delete", "Service Account Deleted"},
 		{"identity.miloapis.com", "serviceaccountkeys", "create", "Service Account Key Created"},
 		{"identity.miloapis.com", "serviceaccountkeys", "delete", "Service Account Key Deleted"},
+		{"gateway.networking.k8s.io", "httproutes", "create", "Gateway Route Added"},
+		{"gateway.networking.k8s.io", "httproutes", "delete", "Gateway Route Removed"},
+		{"iam.miloapis.com", "userinvitations", "create", "Invitation Sent"},
 	}
 	for _, tc := range cases {
 		t.Run(tc.event, func(t *testing.T) {

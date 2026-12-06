@@ -118,6 +118,8 @@ event carries:
 | `Proxy Added` / `Proxy Removed` | `networking.datumapis.com/httpproxies` | First proxy, ALB added (the console's "ALB" is an HTTPProxy) |
 | `Workload Deployed` / `Workload Removed` | `compute.datumapis.com/workloads` | Deployed compute, >10 workloads, spins down compute |
 | `Contributor Added` / `Contributor Removed` | `resourcemanager.miloapis.com/organizationmemberships` | Add contributor, >10 teammates |
+| `Invitation Sent` | `iam.miloapis.com/userinvitations` create | Bring a teammate; exits on `Contributor Added` |
+| `Gateway Route Added` / `Gateway Route Removed` | `gateway.networking.k8s.io/httproutes` | AI traffic intent, ALB activation |
 | `DNS Zone Added` / `DNS Zone Removed` | `dns.networking.miloapis.com/dnszones` | First zone, >5, >15 org, removes zones |
 | `Network Load Balancer Added` / `Network Load Balancer Removed` | `networking.datumapis.com/networkloadbalancers` | Layer-4 load balancer adoption |
 | `Tunnel Added` / `Tunnel Removed` | `networking.datumapis.com/connectors` | >4 active tunnels |
@@ -402,3 +404,4 @@ chosen; see [Why not RudderStack Profiles](#why-not-rudderstack-profiles).
 | Frequent / active datumctl user | Definition needed (lives in the milestone SQL) |
 | Galactic usage | Definition needed |
 | `MCP Used` | Needs datum-mcp to send a `datum-mcp/<version>` user agent on every request |
+| Domain nameserver provider | Nameservers live in `Domain.status`, set by the status subresource, which rules never match (see `matchesRequest`). Needs the domain controller to record detection as a core `Event` (the `Payment Method Attached` pattern), not a `Domain Added` property |
