@@ -112,7 +112,7 @@ event carries:
 
 | Event | Source | Feeds |
 |---|---|---|
-| `Signed Up` + `identify` (email) | `iam.miloapis.com/users` create; `identify` also on update and patch | Sign up; current email |
+| `Signed Up` + `identify` (email, firstName, lastName) | `iam.miloapis.com/users` create; `identify` also on update and patch | Sign up; current email and name |
 | `Project Created` / `Project Deleted` | `resourcemanager.miloapis.com/projects` | First project |
 | `Domain Added` / `Domain Removed` | `networking.datumapis.com/domains` | First, >3 (user), >10 (org), removes domains |
 | `Proxy Added` / `Proxy Removed` | `networking.datumapis.com/httpproxies` | First proxy, ALB added (the console's "ALB" is an HTTPProxy) |

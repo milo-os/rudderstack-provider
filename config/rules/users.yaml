@@ -33,3 +33,7 @@ spec:
   properties:
     - name: email
       expression: object.spec.email
+    - name: firstName
+      expression: 'has(object.spec.givenName) ? object.spec.givenName : ""'
+    - name: lastName
+      expression: 'has(object.spec.familyName) ? object.spec.familyName : ""'

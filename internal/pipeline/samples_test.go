@@ -425,7 +425,7 @@ func userRequest(verb, subresource string, object map[string]any) map[string]any
 func TestSampleEmailChangeIsIdentified(t *testing.T) {
 	user := map[string]any{
 		"metadata": map[string]any{"name": "357579376847498522"},
-		"spec":     map[string]any{"email": "new@example.com", "givenName": "Ada"},
+		"spec":     map[string]any{"email": "new@example.com", "givenName": "Ada", "familyName": "Lovelace"},
 	}
 	for _, verb := range []string{"update", "patch"} {
 		t.Run(verb, func(t *testing.T) {
@@ -433,13 +433,28 @@ func TestSampleEmailChangeIsIdentified(t *testing.T) {
 			p.Handle(auditMsg(t, userRequest(verb, "", user)))
 
 			c := callFor(t, sub, "")
-			if c.Type != rudderstack.TypeIdentify || c.UserID != "357579376847498522" || c.Traits["email"] != "new@example.com" {
-				t.Fatalf("call = %+v, want identify for the user with the new email", c)
+			if c.Type != rudderstack.TypeIdentify || c.UserID != "357579376847498522" ||
+				c.Traits["email"] != "new@example.com" || c.Traits["firstName"] != "Ada" || c.Traits["lastName"] != "Lovelace" {
+				t.Fatalf("call = %+v, want identify for the user with the new email and name", c)
 			}
 			if got := events(sub); slices.Contains(got, "Signed Up") {
 				t.Fatalf("events = %v, an update is not a sign-up", got)
 			}
 		})
+	}
+}
+
+func TestSampleIdentifyWithoutNameLeavesItEmpty(t *testing.T) {
+	// A User without givenName/familyName (both optional) still identifies.
+	p, sub := sampleProcessor(t)
+	p.Handle(auditMsg(t, userRequest("update", "", map[string]any{
+		"metadata": map[string]any{"name": "357579376847498522"},
+		"spec":     map[string]any{"email": "new@example.com"},
+	})))
+
+	c := callFor(t, sub, "")
+	if c.Traits["firstName"] != "" || c.Traits["lastName"] != "" {
+		t.Fatalf("traits = %+v, want empty firstName/lastName", c.Traits)
 	}
 }
 
