@@ -1,5 +1,7 @@
 # The sign-up flow creates the User, so the request is made by a system
 # account. userId points at the new User instead of the acting user.
+# The properties feed the RudderStack Slack destination's sign-up post, which
+# sees only this track call and not the identify traits below.
 apiVersion: analytics.miloapis.com/v1alpha1
 kind: TrackingRule
 metadata:
@@ -12,6 +14,17 @@ spec:
       group: iam.miloapis.com
       resource: users
     verbs: [create]
+  properties:
+    - name: email
+      expression: object.spec.email
+    - name: firstName
+      expression: 'has(object.spec.givenName) ? object.spec.givenName : ""'
+    - name: lastName
+      expression: 'has(object.spec.familyName) ? object.spec.familyName : ""'
+    # The same page milo's sign-up Slack notification links to. Empty when
+    # the deployment sets no --staff-portal-url.
+    - name: staffPortalUrl
+      expression: 'config.staffPortalURL == "" ? "" : config.staffPortalURL + "/customers/users/" + object.metadata.name'
 ---
 # Sent on sign-up, and again whenever the User changes, so RudderStack holds
 # the current email. object is the API server's response, so a patch that

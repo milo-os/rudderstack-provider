@@ -47,9 +47,9 @@ type Processor struct {
 	Orgs    OrgResolver
 	Limiter limit.Limiter
 	Log     logr.Logger
-	// ServiceAccountEmailSuffix identifies customer machine accounts, so
-	// rules can tell them from people through actor.kind.
-	ServiceAccountEmailSuffix string
+	// Settings are the deployment's values rules can read, such as the
+	// suffix that tells customer machine accounts from people.
+	Settings rules.Settings
 	// Exclude lists accounts whose activity is never sent.
 	Exclude Exclusions
 }
@@ -104,7 +104,7 @@ func (p *Processor) calls(msg jetstream.Msg, ev *audit.Event) (calls []ruddersta
 	for _, cr := range p.Rules.List() {
 		rule := cr.Rule
 		if vars == nil {
-			vars = rules.Activation(ev, p.ServiceAccountEmailSuffix)
+			vars = rules.Activation(ev, p.Settings)
 		}
 
 		res, err := cr.Evaluate(ev, vars)

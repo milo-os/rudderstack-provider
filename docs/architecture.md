@@ -77,7 +77,9 @@ change. See [`config/rules`](../config/rules).
 | `properties` | CEL values sent with the call; nothing else leaves the platform |
 
 CEL expressions can read `verb`, `user`, `userAgent`, `objectRef`, `object`,
-`tenant` and `actor`. The controller compiles every expression and sets the
+`tenant`, `actor` and `config`. `config` holds deployment settings rather than
+event data: `config.staffPortalURL` is the staff portal's base URL from
+`--staff-portal-url`, empty when unset. The controller compiles every expression and sets the
 rule's `Ready` condition; rules that are not Ready are not evaluated.
 
 `actor.kind` says who made the request, decided in one place so every rule
@@ -115,7 +117,7 @@ event carries:
 
 | Event | Source | Feeds |
 |---|---|---|
-| `Signed Up` + `identify` (email, firstName, lastName) | `iam.miloapis.com/users` create; `identify` also on update and patch | Sign up; current email and name |
+| `Signed Up` (email, firstName, lastName, staffPortalUrl) + `identify` (email, firstName, lastName) | `iam.miloapis.com/users` create; `identify` also on update and patch | Sign up; current email and name |
 | `Project Created` / `Project Deleted` | `resourcemanager.miloapis.com/projects` | First project |
 | `Domain Added` / `Domain Removed` | `networking.datumapis.com/domains` | First, >3 (user), >10 (org), removes domains |
 | `Proxy Added` / `Proxy Removed` | `networking.datumapis.com/httpproxies` | First proxy, ALB added (the console's "ALB" is an HTTPProxy) |
@@ -283,6 +285,9 @@ is consuming.
   RudderStack. Every later update or patch of the User sends it again, so
   RudderStack and the warehouse hold the current email. Loops also gets email
   changes from loops-provider, which syncs the user's Contact.
+  `Signed Up` also carries the email and name, plus a staff portal link, for
+  the RudderStack Slack destination's sign-up post: a destination sees only
+  the call it is sent, not the identify traits.
 - `groupId` is the organization the request was made in: the scope itself
   when it is an organization, or the project's owner when it is a project. A
   rule's `groupId` expression overrides it, which `group` calls for a new

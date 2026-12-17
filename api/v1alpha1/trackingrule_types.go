@@ -145,6 +145,8 @@ type Match struct {
 	//   - object: the response object, or the request object when the
 	//     response does not carry it
 	//   - tenant: the scope of the request (type, name)
+	//   - actor: who made the request (kind: user, serviceaccount or system)
+	//   - config: deployment settings (staffPortalURL)
 	// +kubebuilder:validation:MaxItems=10
 	// +listType=map
 	// +listMapKey=name

@@ -21,6 +21,9 @@ const (
 	VarObject    = "object"
 	VarTenant    = "tenant"
 	VarActor     = "actor"
+	// VarConfig holds per-deployment settings rather than event data, such
+	// as staffPortalURL, so a rule can link to the right environment.
+	VarConfig = "config"
 )
 
 // CompiledRule is a TrackingRule with its CEL programs ready to evaluate.
@@ -47,6 +50,7 @@ func NewEnv() (*cel.Env, error) {
 		cel.Variable(VarObject, cel.DynType),
 		cel.Variable(VarTenant, cel.DynType),
 		cel.Variable(VarActor, cel.DynType),
+		cel.Variable(VarConfig, cel.MapType(cel.StringType, cel.StringType)),
 	)
 }
 
