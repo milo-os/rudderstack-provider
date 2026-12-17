@@ -38,6 +38,7 @@ type pipelineOptions struct {
 	dryRun       bool
 
 	serviceAccountEmailSuffix string
+	staffPortalURL            string
 
 	excludeUsers    string
 	excludeProjects string
@@ -63,6 +64,9 @@ func (o *pipelineOptions) bindFlags(fs *flag.FlagSet) {
 	fs.StringVar(&o.serviceAccountEmailSuffix, "service-account-email-suffix", "",
 		"Domain suffix of customer machine account emails, which rules see as actor.kind \"serviceaccount\". "+
 			"When empty, machine accounts count as users.")
+	fs.StringVar(&o.staffPortalURL, "staff-portal-url", "",
+		"Base URL of this environment's staff portal, such as https://staff.datum.net, read by rules as "+
+			"config.staffPortalURL to link to a customer. When empty, rules see an empty string.")
 	fs.StringVar(&o.excludeUsers, "exclude-users", "",
 		"Comma-separated user uids or usernames whose activity, and calls about them, are never sent.")
 	fs.StringVar(&o.excludeProjects, "exclude-projects", "",
@@ -91,6 +95,9 @@ func (o *pipelineOptions) validate() error {
 	}
 	if !o.dryRun && os.Getenv(writeKeyEnv) == "" {
 		errs = append(errs, fmt.Errorf("$%s is required unless --dry-run is set", writeKeyEnv))
+	}
+	if o.staffPortalURL != "" && !strings.HasPrefix(o.staffPortalURL, "https://") {
+		errs = append(errs, errors.New("--staff-portal-url must be an https:// URL"))
 	}
 	if (o.natsTLSCert == "") != (o.natsTLSKey == "") {
 		errs = append(errs, errors.New("--nats-tls-cert and --nats-tls-key must be set together"))
@@ -164,6 +171,9 @@ func setupPipeline(ctx context.Context, mgr ctrl.Manager, o *pipelineOptions, st
 	if o.serviceAccountEmailSuffix == "" {
 		log.Info("No --service-account-email-suffix set; customer machine accounts count as users")
 	}
+	if o.staffPortalURL == "" {
+		log.Info("No --staff-portal-url set; rules see an empty config.staffPortalURL")
+	}
 	exclude := o.exclusions()
 	// Counts only: excluded usernames can be email addresses.
 	log.Info("Excluded accounts",
@@ -185,8 +195,11 @@ func setupPipeline(ctx context.Context, mgr ctrl.Manager, o *pipelineOptions, st
 			Limiter: limit.NewCached(&limit.KV{Bucket: bucket}),
 			Log:     log.WithName("processor"),
 
-			ServiceAccountEmailSuffix: o.serviceAccountEmailSuffix,
-			Exclude:                   exclude,
+			Settings: rules.Settings{
+				ServiceAccountEmailSuffix: o.serviceAccountEmailSuffix,
+				StaffPortalURL:            o.staffPortalURL,
+			},
+			Exclude: exclude,
 		},
 		Synced: func() bool { return store.HasSynced() && resolver.HasSynced() },
 		Log:    log,

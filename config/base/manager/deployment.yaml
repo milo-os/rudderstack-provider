@@ -63,6 +63,7 @@ spec:
             - --rudderstack-data-plane-url=$(RUDDERSTACK_DATA_PLANE_URL)
             - --dry-run=$(DRY_RUN)
             - --service-account-email-suffix=$(SERVICE_ACCOUNT_EMAIL_SUFFIX)
+            - --staff-portal-url=$(STAFF_PORTAL_URL)
             - --exclude-users=$(EXCLUDE_USERS)
             - --exclude-projects=$(EXCLUDE_PROJECTS)
             - --exclude-orgs=$(EXCLUDE_ORGS)
@@ -99,6 +100,10 @@ spec:
             # Domain suffix of customer machine account emails, so rules can
             # tell them from people. Empty counts them as people.
             - name: SERVICE_ACCOUNT_EMAIL_SUFFIX
+              value: ""
+            # Staff portal base URL for links in events, such as the staff
+            # page for a new user. Set per environment.
+            - name: STAFF_PORTAL_URL
               value: ""
             # Comma-separated accounts whose activity is never sent, such as
             # internal test users, canaries and integration suites. Set per

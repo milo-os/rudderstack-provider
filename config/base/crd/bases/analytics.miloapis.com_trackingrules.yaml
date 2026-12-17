@@ -107,6 +107,8 @@ spec:
                         - object: the response object, or the request object when the
                           response does not carry it
                         - tenant: the scope of the request (type, name)
+                        - actor: who made the request (kind: user, serviceaccount or system)
+                        - config: deployment settings (staffPortalURL)
                     items:
                       description: Condition is a named CEL condition.
                       properties:

@@ -391,7 +391,7 @@ func TestSampleGatewayRoutesByPlatformAreSkipped(t *testing.T) {
 		} {
 			t.Run(tc.username+"/"+v.verb, func(t *testing.T) {
 				p, sub := sampleProcessor(t)
-				p.ServiceAccountEmailSuffix = "iam.datumapis.com"
+				p.Settings.ServiceAccountEmailSuffix = "iam.datumapis.com"
 				p.Handle(auditMsg(t, map[string]any{
 					"verb":        v.verb,
 					"user":        map[string]any{"username": tc.username, "uid": "x1"},
@@ -416,7 +416,7 @@ func TestSampleGatewayRoutesByPlatformAreSkipped(t *testing.T) {
 func TestSampleMachineAccountIsNotAUser(t *testing.T) {
 	// A customer's CI pipeline running datumctl as a machine account.
 	p, sub := sampleProcessor(t)
-	p.ServiceAccountEmailSuffix = "iam.datumapis.com"
+	p.Settings.ServiceAccountEmailSuffix = "iam.datumapis.com"
 	ci := map[string]any{"username": "ci-p8emii@project-zdhcz.iam.datumapis.com", "uid": "sa-1"}
 
 	p.Handle(auditMsg(t, map[string]any{"verb": "list", "objectRef": nil, "user": ci}))
@@ -449,7 +449,7 @@ func TestSampleDNSRecordSetsByPlatformAreSkipped(t *testing.T) {
 		} {
 			t.Run(tc.username+"/"+v.verb, func(t *testing.T) {
 				p, sub := sampleProcessor(t)
-				p.ServiceAccountEmailSuffix = "iam.datumapis.com"
+				p.Settings.ServiceAccountEmailSuffix = "iam.datumapis.com"
 				p.Handle(auditMsg(t, map[string]any{
 					"verb":        v.verb,
 					"user":        map[string]any{"username": tc.username, "uid": "x1"},
@@ -482,6 +482,43 @@ func userRequest(verb, subresource string, object map[string]any) map[string]any
 		"responseStatus": map[string]any{"code": 200},
 		"responseObject": object,
 		"annotations":    nil,
+	}
+}
+
+func TestSampleSignUpCarriesNameEmailAndStaffLink(t *testing.T) {
+	user := map[string]any{
+		"metadata": map[string]any{"name": "357579376847498522"},
+		"spec":     map[string]any{"email": "new@example.com", "givenName": "Ada", "familyName": "Lovelace"},
+	}
+	p, sub := sampleProcessor(t)
+	// A trailing slash is dropped, so the link has no double slash.
+	p.Settings.StaffPortalURL = "https://staff.staging.env.datum.net/"
+	p.Handle(auditMsg(t, userRequest("create", "", user)))
+
+	c := callFor(t, sub, "Signed Up")
+	want := map[string]any{
+		"email":          "new@example.com",
+		"firstName":      "Ada",
+		"lastName":       "Lovelace",
+		"staffPortalUrl": "https://staff.staging.env.datum.net/customers/users/357579376847498522",
+	}
+	if c.UserID != "357579376847498522" || !maps.Equal(c.Properties, want) {
+		t.Fatalf("call = %+v, want Signed Up for the new user with properties %v", c, want)
+	}
+}
+
+func TestSampleSignUpWithoutNameOrStaffPortal(t *testing.T) {
+	// givenName and familyName are optional, and a deployment without
+	// --staff-portal-url sends an empty link rather than a relative one.
+	p, sub := sampleProcessor(t)
+	p.Handle(auditMsg(t, userRequest("create", "", map[string]any{
+		"metadata": map[string]any{"name": "357579376847498522"},
+		"spec":     map[string]any{"email": "new@example.com"},
+	})))
+
+	c := callFor(t, sub, "Signed Up")
+	if c.Properties["firstName"] != "" || c.Properties["lastName"] != "" || c.Properties["staffPortalUrl"] != "" {
+		t.Fatalf("properties = %+v, want empty firstName, lastName and staffPortalUrl", c.Properties)
 	}
 }
 
