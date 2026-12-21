@@ -7,7 +7,8 @@ Transformations. Keep the two the same.
 
 | File | Attached to | Does |
 |---|---|---|
-| `loops-people-only.js` | Loops destination only | Sends Loops only `identify` calls and the `track` events a person caused, keyed by a numeric Milo user ID. Drops `group` calls, organization-level events, machine accounts and platform activity, which Loops rejects with `Contact not found`. |
+| `people-only.js` | The Resend webhook (to resend-provider), and Loops after its next edit | Sends only `identify` calls and the `track` events a person caused, keyed by a numeric Milo user ID. Drops `group` calls, organization-level events, machine accounts and platform activity. Same rules as `loops-people-only.js`, without the destination in its name. |
+| `loops-people-only.js` | Loops destination only | The version Loops runs today. Sends Loops only `identify` calls and the `track` events a person caused, keyed by a numeric Milo user ID. Drops `group` calls, organization-level events, machine accounts and platform activity, which Loops rejects with `Contact not found`. Delete it when Loops is retired (#43). |
 
 The BigQuery destination has no transformation: the warehouse keeps every
 event, and the milestone queries filter there.
