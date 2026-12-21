@@ -7,6 +7,7 @@ import (
 	"fmt"
 
 	"github.com/google/cel-go/cel"
+	"github.com/google/cel-go/ext"
 
 	analyticsv1alpha1 "go.miloapis.net/rudderstack-provider/api/v1alpha1"
 )
@@ -40,9 +41,13 @@ type CompiledRule struct {
 	GroupID cel.Program
 }
 
-// NewEnv returns the CEL environment rule expressions are compiled in.
+// NewEnv returns the CEL environment rule expressions are compiled in. It
+// includes the string extension functions (split, substring, replace, …), so
+// a rule can take a plugin name out of a user agent or an organization out of
+// its namespace.
 func NewEnv() (*cel.Env, error) {
 	return cel.NewEnv(
+		ext.Strings(),
 		cel.Variable(VarVerb, cel.StringType),
 		cel.Variable(VarUser, cel.DynType),
 		cel.Variable(VarUserAgent, cel.StringType),
