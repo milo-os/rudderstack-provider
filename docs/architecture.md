@@ -77,10 +77,12 @@ change. See [`config/rules`](../config/rules).
 | `properties` | CEL values sent with the call; nothing else leaves the platform |
 
 CEL expressions can read `verb`, `user`, `userAgent`, `objectRef`, `object`,
-`tenant`, `actor` and `config`. `config` holds deployment settings rather than
-event data: `config.staffPortalURL` is the staff portal's base URL from
-`--staff-portal-url`, empty when unset. The controller compiles every expression and sets the
-rule's `Ready` condition; rules that are not Ready are not evaluated.
+`tenant`, `actor` and `config`, and can use CEL's string extension functions
+(`split`, `substring`, `replace`, …). `config` holds deployment settings
+rather than event data: `config.staffPortalURL` is the staff portal's base URL
+from `--staff-portal-url`, empty when unset. The controller compiles every
+expression and sets the rule's `Ready` condition; rules that are not Ready are
+not evaluated.
 
 `actor.kind` says who made the request, decided in one place so every rule
 agrees:
@@ -104,7 +106,11 @@ good. The exception is resources platform controllers create and delete in
 volume on a customer's behalf: DNS record sets (zone defaults, external-dns
 records for proxies) and Gateway Routes (network-services-operator's
 HTTPProxy controller creates and deletes an HTTPRoute for every HTTPProxy).
+Role bindings follow the same rule: Milo binds an organization's owner and an
+accepted invitation's roles itself, which is not someone granting access.
 Both rules in each pair skip `system` actors, so the pair stays balanced.
+Events about a state rather than a resource (invitation and invoice terms
+outcomes, billing Events) have no removal.
 Internal test
 accounts are dropped before any rule by `EXCLUDE_*` (see Deployment). Each
 event carries:
@@ -124,6 +130,8 @@ event carries:
 | `Workload Deployed` / `Workload Removed` | `compute.datumapis.com/workloads` | Deployed compute, >10 workloads, spins down compute |
 | `Contributor Added` / `Contributor Removed` | `resourcemanager.miloapis.com/organizationmemberships` | Add contributor, >10 teammates |
 | `Invitation Sent` | `iam.miloapis.com/userinvitations` create | Bring a teammate; exits on `Contributor Added` |
+| `Invitation Accepted` / `Invitation Declined` (org) | `iam.miloapis.com/userinvitations` update or patch by the invitee (`actor.kind == "user"`) setting `spec.state` to `Accepted` or `Declined`; a decline Milo already recorded is not counted again | Invitation outcome |
+| `Role Granted` / `Role Removed` (role, resourceKind) | `iam.miloapis.com/policybindings` create/delete, skipping `system` actors on both sides; subjects are not sent | Access sharing |
 | `Gateway Route Added` / `Gateway Route Removed` | `gateway.networking.k8s.io/httproutes` | AI traffic intent, ALB activation |
 | `DNS Zone Added` / `DNS Zone Removed` | `dns.networking.miloapis.com/dnszones` | First zone, >5, >15 org, removes zones |
 | `Network Load Balancer Added` / `Network Load Balancer Removed` | `networking.datumapis.com/networkloadbalancers` | Layer-4 load balancer adoption |
@@ -133,7 +141,12 @@ event carries:
 | `Service Account Key Created` / `Service Account Key Deleted` | `identity.miloapis.com/serviceaccountkeys` | Automation wired up (a pipeline credential exists) |
 | `Payment Method Started` / `Payment Method Removed` | `billing.miloapis.com/paymentmethods` create/delete (the user starts adding a card) | Payment intent; abandoned cards with no later Attached |
 | `Payment Method Attached` (org; `anonymousId` = org) | Core `Event` with reason `PaymentMethodAttached`, recorded by stripe-provider when Stripe first confirms the card | Payment information completed |
+| `Invoice Issued`, `Invoice Payment Succeeded`, `Invoice Payment Failed`, `Invoice Past Due`, `Invoice Voided`, `Invoice Marked Uncollectible`, `Invoice Sent`, `Payment Method Failed`, `Payment Method Expiring Soon`, `Payment Method Expired`, `Invoicing Past Due`, `Invoicing Current`, `Payment Terms Ended` (org; `anonymousId` = org; summary) | Core `Event` with the matching billing reason (`InvoiceIssued`, …) on an Invoice, PaymentMethod, BillingAccount or BillingArrangement, recorded by billing or stripe-provider; `summary` is the Event's message | Billing lifecycle: dunning, card expiry, terms ending |
+| `Invoice Terms Applied` (org) | `billing.miloapis.com/billingarrangementapplications` create, by the customer | Invoice terms requested |
+| `Invoice Terms Approved` / `Invoice Terms Declined` (org; `anonymousId` = org) | `billing.miloapis.com/billingarrangements` / `billingarrangementdeclines` create by staff, skipping `system` actors | Invoice terms decided |
+| `Billing Account Created` / `Billing Account Deleted` (org; autoCreated) | `billing.miloapis.com/billingaccounts` create/delete, every actor (billing creates most accounts itself) | Billing set up |
 | `datumctl Used` (once per day) | Any request by a person (`actor.kind == "user"`) with a `datumctl/` user agent | First datumctl access, frequent / active datumctl user |
+| `CLI Plugin Used` (once per day; plugin) | Any request by a person (`actor.kind == "user"`) with a `datumctl-<plugin>/` user agent, which never matches `datumctl Used` | datumctl plugin adoption |
 | `MCP Used` (once per day) | Any request by a person (`actor.kind == "user"`) with a `datum-mcp/` user agent | Agent-ready without datumctl (email 2 exit) |
 | `Active` (once per day) | Any request by a person (`actor.kind == "user"`) | Inactivity > 14 days |
 | `group` (`name`, `displayName`) | `resourcemanager.miloapis.com/organizations` create/update | Org-level milestones |
@@ -412,4 +425,5 @@ chosen; see [Why not RudderStack Profiles](#why-not-rudderstack-profiles).
 | Frequent / active datumctl user | Definition needed (lives in the milestone SQL) |
 | Galactic usage | Definition needed |
 | `MCP Used` | Needs datum-mcp to send a `datum-mcp/<version>` user agent on every request |
+| Invoice terms ending early | Staff ending terms before `endsAt` (a patch of `spec.endsAt`) or deleting a BillingArrangement sends nothing; only terms that end on their own send `Payment Terms Ended` |
 | Domain nameserver provider | Nameservers live in `Domain.status`, set by the status subresource, which rules never match (see `matchesRequest`). Needs the domain controller to record detection as a core `Event` (the `Payment Method Attached` pattern), not a `Domain Added` property |

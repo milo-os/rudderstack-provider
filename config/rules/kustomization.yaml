@@ -26,9 +26,12 @@ resources:
 - serviceaccounts.yaml
 - serviceaccountkeys.yaml
 - payments.yaml
+- billingevents.yaml
+- billing.yaml
 - workloads.yaml
 - contributors.yaml
 - gatewayroutes.yaml
 - invitations.yaml
+- policybindings.yaml
 - activity.yaml
 # +kubebuilder:scaffold:manifestskustomizesamples

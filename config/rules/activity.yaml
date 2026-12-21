@@ -31,6 +31,26 @@ spec:
       - name: human-mcp
         expression: 'userAgent.startsWith("datum-mcp/") && actor.kind == "user"'
 ---
+# datumctl plugins send their own user agent, datumctl-<plugin>/<version>
+# (datumctl's plugin.UserAgent), so they never match datumctl Used, whose
+# user agent starts "datumctl/". The limit is per person, not per plugin:
+# plugin is the first one the person used that day.
+apiVersion: analytics.miloapis.com/v1alpha1
+kind: TrackingRule
+metadata:
+  name: cli-plugin-used
+spec:
+  event: CLI Plugin Used
+  limit: OncePerDay
+  match:
+    verbs: [get, list, watch, create, update, patch, delete]
+    conditions:
+      - name: human-datumctl-plugin
+        expression: 'userAgent.startsWith("datumctl-") && actor.kind == "user"'
+  properties:
+    - name: plugin
+      expression: 'userAgent.split("/")[0].substring(9)'
+---
 apiVersion: analytics.miloapis.com/v1alpha1
 kind: TrackingRule
 metadata:

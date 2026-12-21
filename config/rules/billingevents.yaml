@@ -1,0 +1,456 @@
+# Billing's timeline Events (milo-os/billing api/v1alpha1/events.go), as
+# organization events. billing and stripe-provider record each one once per
+# transition, as a core Event on the Invoice, PaymentMethod, BillingAccount
+# or BillingArrangement it describes, scoped to its organization by the
+# platform.miloapis.com/scope.name annotation. They follow Payment Method
+# Attached (payments.yaml): no person makes the request, so anonymousId is
+# the organization rather than the emitting controller's account.
+#
+# summary is the Event's message. Billing writes it from fixed text plus at
+# most an invoice name, a date or an attempt count, and never the vendor's
+# message, a card's details or a person's name. The detail annotations
+# (amounts, card brand and last four) are not sent.
+#
+# Every core Event create reaches these rules, so each condition guards the
+# fields it reads to avoid counting other Events as rule errors.
+apiVersion: analytics.miloapis.com/v1alpha1
+kind: TrackingRule
+metadata:
+  name: invoice-issued
+spec:
+  event: Invoice Issued
+  subject: Organization
+  anonymousId: >-
+    has(object.metadata.annotations) &&
+    "platform.miloapis.com/scope.name" in object.metadata.annotations
+    ? object.metadata.annotations["platform.miloapis.com/scope.name"] : ""
+  groupId: >-
+    has(object.metadata.annotations) &&
+    "platform.miloapis.com/scope.name" in object.metadata.annotations
+    ? object.metadata.annotations["platform.miloapis.com/scope.name"] : ""
+  match:
+    resource:
+      group: ""
+      resource: events
+    verbs: [create]
+    conditions:
+      - name: invoice-issued
+        expression: >-
+          has(object.reason) && object.reason == "InvoiceIssued" &&
+          has(object.involvedObject) && has(object.involvedObject.kind) &&
+          object.involvedObject.kind == "Invoice"
+  properties:
+    - name: name
+      expression: 'has(object.involvedObject.name) ? object.involvedObject.name : ""'
+    - name: namespace
+      expression: objectRef.namespace
+    - name: summary
+      expression: 'has(object.message) ? object.message : ""'
+---
+apiVersion: analytics.miloapis.com/v1alpha1
+kind: TrackingRule
+metadata:
+  name: invoice-payment-succeeded
+spec:
+  event: Invoice Payment Succeeded
+  subject: Organization
+  anonymousId: >-
+    has(object.metadata.annotations) &&
+    "platform.miloapis.com/scope.name" in object.metadata.annotations
+    ? object.metadata.annotations["platform.miloapis.com/scope.name"] : ""
+  groupId: >-
+    has(object.metadata.annotations) &&
+    "platform.miloapis.com/scope.name" in object.metadata.annotations
+    ? object.metadata.annotations["platform.miloapis.com/scope.name"] : ""
+  match:
+    resource:
+      group: ""
+      resource: events
+    verbs: [create]
+    conditions:
+      - name: invoice-payment-succeeded
+        expression: >-
+          has(object.reason) && object.reason == "InvoicePaymentSucceeded" &&
+          has(object.involvedObject) && has(object.involvedObject.kind) &&
+          object.involvedObject.kind == "Invoice"
+  properties:
+    - name: name
+      expression: 'has(object.involvedObject.name) ? object.involvedObject.name : ""'
+    - name: namespace
+      expression: objectRef.namespace
+    - name: summary
+      expression: 'has(object.message) ? object.message : ""'
+---
+apiVersion: analytics.miloapis.com/v1alpha1
+kind: TrackingRule
+metadata:
+  name: invoice-payment-failed
+spec:
+  event: Invoice Payment Failed
+  subject: Organization
+  anonymousId: >-
+    has(object.metadata.annotations) &&
+    "platform.miloapis.com/scope.name" in object.metadata.annotations
+    ? object.metadata.annotations["platform.miloapis.com/scope.name"] : ""
+  groupId: >-
+    has(object.metadata.annotations) &&
+    "platform.miloapis.com/scope.name" in object.metadata.annotations
+    ? object.metadata.annotations["platform.miloapis.com/scope.name"] : ""
+  match:
+    resource:
+      group: ""
+      resource: events
+    verbs: [create]
+    conditions:
+      - name: invoice-payment-failed
+        expression: >-
+          has(object.reason) && object.reason == "InvoicePaymentFailed" &&
+          has(object.involvedObject) && has(object.involvedObject.kind) &&
+          object.involvedObject.kind == "Invoice"
+  properties:
+    - name: name
+      expression: 'has(object.involvedObject.name) ? object.involvedObject.name : ""'
+    - name: namespace
+      expression: objectRef.namespace
+    - name: summary
+      expression: 'has(object.message) ? object.message : ""'
+---
+apiVersion: analytics.miloapis.com/v1alpha1
+kind: TrackingRule
+metadata:
+  name: invoice-past-due
+spec:
+  event: Invoice Past Due
+  subject: Organization
+  anonymousId: >-
+    has(object.metadata.annotations) &&
+    "platform.miloapis.com/scope.name" in object.metadata.annotations
+    ? object.metadata.annotations["platform.miloapis.com/scope.name"] : ""
+  groupId: >-
+    has(object.metadata.annotations) &&
+    "platform.miloapis.com/scope.name" in object.metadata.annotations
+    ? object.metadata.annotations["platform.miloapis.com/scope.name"] : ""
+  match:
+    resource:
+      group: ""
+      resource: events
+    verbs: [create]
+    conditions:
+      - name: invoice-past-due
+        expression: >-
+          has(object.reason) && object.reason == "InvoicePastDue" &&
+          has(object.involvedObject) && has(object.involvedObject.kind) &&
+          object.involvedObject.kind == "Invoice"
+  properties:
+    - name: name
+      expression: 'has(object.involvedObject.name) ? object.involvedObject.name : ""'
+    - name: namespace
+      expression: objectRef.namespace
+    - name: summary
+      expression: 'has(object.message) ? object.message : ""'
+---
+apiVersion: analytics.miloapis.com/v1alpha1
+kind: TrackingRule
+metadata:
+  name: invoice-voided
+spec:
+  event: Invoice Voided
+  subject: Organization
+  anonymousId: >-
+    has(object.metadata.annotations) &&
+    "platform.miloapis.com/scope.name" in object.metadata.annotations
+    ? object.metadata.annotations["platform.miloapis.com/scope.name"] : ""
+  groupId: >-
+    has(object.metadata.annotations) &&
+    "platform.miloapis.com/scope.name" in object.metadata.annotations
+    ? object.metadata.annotations["platform.miloapis.com/scope.name"] : ""
+  match:
+    resource:
+      group: ""
+      resource: events
+    verbs: [create]
+    conditions:
+      - name: invoice-voided
+        expression: >-
+          has(object.reason) && object.reason == "InvoiceVoided" &&
+          has(object.involvedObject) && has(object.involvedObject.kind) &&
+          object.involvedObject.kind == "Invoice"
+  properties:
+    - name: name
+      expression: 'has(object.involvedObject.name) ? object.involvedObject.name : ""'
+    - name: namespace
+      expression: objectRef.namespace
+    - name: summary
+      expression: 'has(object.message) ? object.message : ""'
+---
+apiVersion: analytics.miloapis.com/v1alpha1
+kind: TrackingRule
+metadata:
+  name: invoice-marked-uncollectible
+spec:
+  event: Invoice Marked Uncollectible
+  subject: Organization
+  anonymousId: >-
+    has(object.metadata.annotations) &&
+    "platform.miloapis.com/scope.name" in object.metadata.annotations
+    ? object.metadata.annotations["platform.miloapis.com/scope.name"] : ""
+  groupId: >-
+    has(object.metadata.annotations) &&
+    "platform.miloapis.com/scope.name" in object.metadata.annotations
+    ? object.metadata.annotations["platform.miloapis.com/scope.name"] : ""
+  match:
+    resource:
+      group: ""
+      resource: events
+    verbs: [create]
+    conditions:
+      - name: invoice-marked-uncollectible
+        expression: >-
+          has(object.reason) && object.reason == "InvoiceMarkedUncollectible" &&
+          has(object.involvedObject) && has(object.involvedObject.kind) &&
+          object.involvedObject.kind == "Invoice"
+  properties:
+    - name: name
+      expression: 'has(object.involvedObject.name) ? object.involvedObject.name : ""'
+    - name: namespace
+      expression: objectRef.namespace
+    - name: summary
+      expression: 'has(object.message) ? object.message : ""'
+---
+apiVersion: analytics.miloapis.com/v1alpha1
+kind: TrackingRule
+metadata:
+  name: invoice-sent
+spec:
+  event: Invoice Sent
+  subject: Organization
+  anonymousId: >-
+    has(object.metadata.annotations) &&
+    "platform.miloapis.com/scope.name" in object.metadata.annotations
+    ? object.metadata.annotations["platform.miloapis.com/scope.name"] : ""
+  groupId: >-
+    has(object.metadata.annotations) &&
+    "platform.miloapis.com/scope.name" in object.metadata.annotations
+    ? object.metadata.annotations["platform.miloapis.com/scope.name"] : ""
+  match:
+    resource:
+      group: ""
+      resource: events
+    verbs: [create]
+    conditions:
+      - name: invoice-sent
+        expression: >-
+          has(object.reason) && object.reason == "InvoiceSent" &&
+          has(object.involvedObject) && has(object.involvedObject.kind) &&
+          object.involvedObject.kind == "BillingAccount"
+  properties:
+    - name: name
+      expression: 'has(object.involvedObject.name) ? object.involvedObject.name : ""'
+    - name: namespace
+      expression: objectRef.namespace
+    - name: summary
+      expression: 'has(object.message) ? object.message : ""'
+---
+apiVersion: analytics.miloapis.com/v1alpha1
+kind: TrackingRule
+metadata:
+  name: payment-method-failed
+spec:
+  event: Payment Method Failed
+  subject: Organization
+  anonymousId: >-
+    has(object.metadata.annotations) &&
+    "platform.miloapis.com/scope.name" in object.metadata.annotations
+    ? object.metadata.annotations["platform.miloapis.com/scope.name"] : ""
+  groupId: >-
+    has(object.metadata.annotations) &&
+    "platform.miloapis.com/scope.name" in object.metadata.annotations
+    ? object.metadata.annotations["platform.miloapis.com/scope.name"] : ""
+  match:
+    resource:
+      group: ""
+      resource: events
+    verbs: [create]
+    conditions:
+      - name: payment-method-failed
+        expression: >-
+          has(object.reason) && object.reason == "PaymentMethodFailed" &&
+          has(object.involvedObject) && has(object.involvedObject.kind) &&
+          object.involvedObject.kind == "PaymentMethod"
+  properties:
+    - name: name
+      expression: 'has(object.involvedObject.name) ? object.involvedObject.name : ""'
+    - name: namespace
+      expression: objectRef.namespace
+    - name: summary
+      expression: 'has(object.message) ? object.message : ""'
+---
+apiVersion: analytics.miloapis.com/v1alpha1
+kind: TrackingRule
+metadata:
+  name: payment-method-expiring-soon
+spec:
+  event: Payment Method Expiring Soon
+  subject: Organization
+  anonymousId: >-
+    has(object.metadata.annotations) &&
+    "platform.miloapis.com/scope.name" in object.metadata.annotations
+    ? object.metadata.annotations["platform.miloapis.com/scope.name"] : ""
+  groupId: >-
+    has(object.metadata.annotations) &&
+    "platform.miloapis.com/scope.name" in object.metadata.annotations
+    ? object.metadata.annotations["platform.miloapis.com/scope.name"] : ""
+  match:
+    resource:
+      group: ""
+      resource: events
+    verbs: [create]
+    conditions:
+      - name: payment-method-expiring-soon
+        expression: >-
+          has(object.reason) && object.reason == "PaymentMethodExpiringSoon" &&
+          has(object.involvedObject) && has(object.involvedObject.kind) &&
+          object.involvedObject.kind == "PaymentMethod"
+  properties:
+    - name: name
+      expression: 'has(object.involvedObject.name) ? object.involvedObject.name : ""'
+    - name: namespace
+      expression: objectRef.namespace
+    - name: summary
+      expression: 'has(object.message) ? object.message : ""'
+---
+apiVersion: analytics.miloapis.com/v1alpha1
+kind: TrackingRule
+metadata:
+  name: payment-method-expired
+spec:
+  event: Payment Method Expired
+  subject: Organization
+  anonymousId: >-
+    has(object.metadata.annotations) &&
+    "platform.miloapis.com/scope.name" in object.metadata.annotations
+    ? object.metadata.annotations["platform.miloapis.com/scope.name"] : ""
+  groupId: >-
+    has(object.metadata.annotations) &&
+    "platform.miloapis.com/scope.name" in object.metadata.annotations
+    ? object.metadata.annotations["platform.miloapis.com/scope.name"] : ""
+  match:
+    resource:
+      group: ""
+      resource: events
+    verbs: [create]
+    conditions:
+      - name: payment-method-expired
+        expression: >-
+          has(object.reason) && object.reason == "PaymentMethodExpired" &&
+          has(object.involvedObject) && has(object.involvedObject.kind) &&
+          object.involvedObject.kind == "PaymentMethod"
+  properties:
+    - name: name
+      expression: 'has(object.involvedObject.name) ? object.involvedObject.name : ""'
+    - name: namespace
+      expression: objectRef.namespace
+    - name: summary
+      expression: 'has(object.message) ? object.message : ""'
+---
+apiVersion: analytics.miloapis.com/v1alpha1
+kind: TrackingRule
+metadata:
+  name: invoicing-past-due
+spec:
+  event: Invoicing Past Due
+  subject: Organization
+  anonymousId: >-
+    has(object.metadata.annotations) &&
+    "platform.miloapis.com/scope.name" in object.metadata.annotations
+    ? object.metadata.annotations["platform.miloapis.com/scope.name"] : ""
+  groupId: >-
+    has(object.metadata.annotations) &&
+    "platform.miloapis.com/scope.name" in object.metadata.annotations
+    ? object.metadata.annotations["platform.miloapis.com/scope.name"] : ""
+  match:
+    resource:
+      group: ""
+      resource: events
+    verbs: [create]
+    conditions:
+      - name: invoicing-past-due
+        expression: >-
+          has(object.reason) && object.reason == "InvoicingPastDue" &&
+          has(object.involvedObject) && has(object.involvedObject.kind) &&
+          object.involvedObject.kind == "BillingAccount"
+  properties:
+    - name: name
+      expression: 'has(object.involvedObject.name) ? object.involvedObject.name : ""'
+    - name: namespace
+      expression: objectRef.namespace
+    - name: summary
+      expression: 'has(object.message) ? object.message : ""'
+---
+apiVersion: analytics.miloapis.com/v1alpha1
+kind: TrackingRule
+metadata:
+  name: invoicing-current
+spec:
+  event: Invoicing Current
+  subject: Organization
+  anonymousId: >-
+    has(object.metadata.annotations) &&
+    "platform.miloapis.com/scope.name" in object.metadata.annotations
+    ? object.metadata.annotations["platform.miloapis.com/scope.name"] : ""
+  groupId: >-
+    has(object.metadata.annotations) &&
+    "platform.miloapis.com/scope.name" in object.metadata.annotations
+    ? object.metadata.annotations["platform.miloapis.com/scope.name"] : ""
+  match:
+    resource:
+      group: ""
+      resource: events
+    verbs: [create]
+    conditions:
+      - name: invoicing-current
+        expression: >-
+          has(object.reason) && object.reason == "InvoicingCurrent" &&
+          has(object.involvedObject) && has(object.involvedObject.kind) &&
+          object.involvedObject.kind == "BillingAccount"
+  properties:
+    - name: name
+      expression: 'has(object.involvedObject.name) ? object.involvedObject.name : ""'
+    - name: namespace
+      expression: objectRef.namespace
+    - name: summary
+      expression: 'has(object.message) ? object.message : ""'
+---
+apiVersion: analytics.miloapis.com/v1alpha1
+kind: TrackingRule
+metadata:
+  name: payment-terms-ended
+spec:
+  event: Payment Terms Ended
+  subject: Organization
+  anonymousId: >-
+    has(object.metadata.annotations) &&
+    "platform.miloapis.com/scope.name" in object.metadata.annotations
+    ? object.metadata.annotations["platform.miloapis.com/scope.name"] : ""
+  groupId: >-
+    has(object.metadata.annotations) &&
+    "platform.miloapis.com/scope.name" in object.metadata.annotations
+    ? object.metadata.annotations["platform.miloapis.com/scope.name"] : ""
+  match:
+    resource:
+      group: ""
+      resource: events
+    verbs: [create]
+    conditions:
+      - name: payment-terms-ended
+        expression: >-
+          has(object.reason) && object.reason == "PaymentTermsEnded" &&
+          has(object.involvedObject) && has(object.involvedObject.kind) &&
+          object.involvedObject.kind == "BillingArrangement"
+  properties:
+    - name: name
+      expression: 'has(object.involvedObject.name) ? object.involvedObject.name : ""'
+    - name: namespace
+      expression: objectRef.namespace
+    - name: summary
+      expression: 'has(object.message) ? object.message : ""'
