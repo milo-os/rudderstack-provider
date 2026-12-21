@@ -21,3 +21,64 @@ spec:
       expression: 'tenant.type in ["project", "Project"] ? tenant.name : ""'
     - name: changeSource
       expression: 'actor.kind == "user" ? "human" : actor.kind == "serviceaccount" ? "automation" : "system"'
+---
+# The invitee accepts or declines by patching spec.state, from the console's
+# user scope, which is outside the organization: groupId comes from the
+# invitation. Milo lets the state leave Pending only once. It deletes an
+# accepted invitation as soon as the membership exists, and keeps a declined
+# one with a Ready condition whose reason is Declined, so the decline rule
+# skips writes made after that. Both match only the invitee: Milo's own
+# writes (finalizers, status) are system actors.
+apiVersion: analytics.miloapis.com/v1alpha1
+kind: TrackingRule
+metadata:
+  name: invitation-accepted
+spec:
+  event: Invitation Accepted
+  subject: Organization
+  groupId: >-
+    has(object.spec) && has(object.spec.organizationRef) && has(object.spec.organizationRef.name)
+    ? object.spec.organizationRef.name : ""
+  match:
+    resource:
+      group: iam.miloapis.com
+      resource: userinvitations
+    verbs: [update, patch]
+    conditions:
+      - name: accepted-by-invitee
+        expression: >-
+          actor.kind == "user" &&
+          has(object.spec) && has(object.spec.state) && object.spec.state == "Accepted"
+  properties:
+    - name: name
+      expression: objectRef.name
+    - name: namespace
+      expression: objectRef.namespace
+---
+apiVersion: analytics.miloapis.com/v1alpha1
+kind: TrackingRule
+metadata:
+  name: invitation-declined
+spec:
+  event: Invitation Declined
+  subject: Organization
+  groupId: >-
+    has(object.spec) && has(object.spec.organizationRef) && has(object.spec.organizationRef.name)
+    ? object.spec.organizationRef.name : ""
+  match:
+    resource:
+      group: iam.miloapis.com
+      resource: userinvitations
+    verbs: [update, patch]
+    conditions:
+      - name: declined-by-invitee
+        expression: >-
+          actor.kind == "user" &&
+          has(object.spec) && has(object.spec.state) && object.spec.state == "Declined" &&
+          !(has(object.status) && has(object.status.conditions) &&
+          object.status.conditions.exists(c, has(c.reason) && c.reason == "Declined"))
+  properties:
+    - name: name
+      expression: objectRef.name
+    - name: namespace
+      expression: objectRef.namespace

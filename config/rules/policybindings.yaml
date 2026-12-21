@@ -1,0 +1,79 @@
+# A person or machine account granting or removing a role. The platform
+# writes bindings itself (an organization's owner when it is created, the
+# roles an accepted invitation carries, cleanup when a project or
+# organization is deleted). Those are not someone granting access, so both
+# rules skip system actors and stay paired, as DNS record sets do.
+#
+# role and resourceKind say what was granted on what kind of resource. The
+# subjects, which name people, are not sent. A delete can be answered
+# without the binding, so those properties can be empty on a removal; name
+# and namespace still match it to its grant.
+apiVersion: analytics.miloapis.com/v1alpha1
+kind: TrackingRule
+metadata:
+  name: role-granted
+spec:
+  event: Role Granted
+  match:
+    resource:
+      group: iam.miloapis.com
+      resource: policybindings
+    verbs: [create]
+    conditions:
+      - name: not-platform
+        expression: 'actor.kind != "system"'
+  properties:
+    - name: name
+      expression: objectRef.name
+    - name: namespace
+      expression: objectRef.namespace
+    - name: project
+      expression: 'tenant.type in ["project", "Project"] ? tenant.name : ""'
+    - name: role
+      expression: >-
+        has(object.spec) && has(object.spec.roleRef) && has(object.spec.roleRef.name)
+        ? object.spec.roleRef.name : ""
+    - name: resourceKind
+      expression: >-
+        !has(object.spec) || !has(object.spec.resourceSelector) ? "" :
+        has(object.spec.resourceSelector.resourceRef) && has(object.spec.resourceSelector.resourceRef.kind)
+        ? object.spec.resourceSelector.resourceRef.kind :
+        has(object.spec.resourceSelector.resourceKind) && has(object.spec.resourceSelector.resourceKind.kind)
+        ? object.spec.resourceSelector.resourceKind.kind : ""
+    - name: changeSource
+      expression: 'actor.kind == "user" ? "human" : actor.kind == "serviceaccount" ? "automation" : "system"'
+---
+apiVersion: analytics.miloapis.com/v1alpha1
+kind: TrackingRule
+metadata:
+  name: role-removed
+spec:
+  event: Role Removed
+  match:
+    resource:
+      group: iam.miloapis.com
+      resource: policybindings
+    verbs: [delete]
+    conditions:
+      - name: not-platform
+        expression: 'actor.kind != "system"'
+  properties:
+    - name: name
+      expression: objectRef.name
+    - name: namespace
+      expression: objectRef.namespace
+    - name: project
+      expression: 'tenant.type in ["project", "Project"] ? tenant.name : ""'
+    - name: role
+      expression: >-
+        has(object.spec) && has(object.spec.roleRef) && has(object.spec.roleRef.name)
+        ? object.spec.roleRef.name : ""
+    - name: resourceKind
+      expression: >-
+        !has(object.spec) || !has(object.spec.resourceSelector) ? "" :
+        has(object.spec.resourceSelector.resourceRef) && has(object.spec.resourceSelector.resourceRef.kind)
+        ? object.spec.resourceSelector.resourceRef.kind :
+        has(object.spec.resourceSelector.resourceKind) && has(object.spec.resourceSelector.resourceKind.kind)
+        ? object.spec.resourceSelector.resourceKind.kind : ""
+    - name: changeSource
+      expression: 'actor.kind == "user" ? "human" : actor.kind == "serviceaccount" ? "automation" : "system"'

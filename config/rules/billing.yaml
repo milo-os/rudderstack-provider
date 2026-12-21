@@ -1,0 +1,148 @@
+# Invoice terms. A customer applies for them (BillingArrangementApplication),
+# and staff either approve the application by granting terms
+# (BillingArrangement) or decline it (BillingArrangementDecline). These are
+# organization events. Approving and declining are staff decisions about
+# the organization, so their anonymousId is the organization and the call
+# is never attributed to the staff member. Billing resources live in their
+# organization's namespace, organization-<name>, which gives the
+# organization whichever scope the request was made in.
+#
+# Only the application's payment option is sent: its legal name, website,
+# situation and applicant, and a decline's message and internal notes, stay
+# in the platform.
+#
+# Terms that end on their own send Payment Terms Ended (billingevents.yaml).
+# Staff ending terms early or deleting them is not tracked yet.
+apiVersion: analytics.miloapis.com/v1alpha1
+kind: TrackingRule
+metadata:
+  name: invoice-terms-applied
+spec:
+  event: Invoice Terms Applied
+  subject: Organization
+  groupId: 'objectRef.namespace.startsWith("organization-") ? objectRef.namespace.substring(13) : ""'
+  match:
+    resource:
+      group: billing.miloapis.com
+      resource: billingarrangementapplications
+    verbs: [create]
+  properties:
+    - name: name
+      expression: objectRef.name
+    - name: namespace
+      expression: objectRef.namespace
+    - name: paymentOption
+      expression: 'has(object.spec) && has(object.spec.paymentOption) ? object.spec.paymentOption : ""'
+    - name: changeSource
+      expression: 'actor.kind == "user" ? "human" : actor.kind == "serviceaccount" ? "automation" : "system"'
+---
+apiVersion: analytics.miloapis.com/v1alpha1
+kind: TrackingRule
+metadata:
+  name: invoice-terms-approved
+spec:
+  event: Invoice Terms Approved
+  subject: Organization
+  anonymousId: 'objectRef.namespace.startsWith("organization-") ? objectRef.namespace.substring(13) : ""'
+  groupId: 'objectRef.namespace.startsWith("organization-") ? objectRef.namespace.substring(13) : ""'
+  match:
+    resource:
+      group: billing.miloapis.com
+      resource: billingarrangements
+    verbs: [create]
+    conditions:
+      # Staff grant terms. Terms a platform controller writes are not a
+      # decision.
+      - name: not-platform
+        expression: 'actor.kind != "system"'
+  properties:
+    - name: name
+      expression: objectRef.name
+    - name: namespace
+      expression: objectRef.namespace
+    - name: type
+      expression: 'has(object.spec) && has(object.spec.type) ? object.spec.type : ""'
+    # The application the terms approve; empty when staff granted terms
+    # without one.
+    - name: application
+      expression: >-
+        has(object.spec) && has(object.spec.applicationRef) && has(object.spec.applicationRef.name)
+        ? object.spec.applicationRef.name : ""
+---
+apiVersion: analytics.miloapis.com/v1alpha1
+kind: TrackingRule
+metadata:
+  name: invoice-terms-declined
+spec:
+  event: Invoice Terms Declined
+  subject: Organization
+  anonymousId: 'objectRef.namespace.startsWith("organization-") ? objectRef.namespace.substring(13) : ""'
+  groupId: 'objectRef.namespace.startsWith("organization-") ? objectRef.namespace.substring(13) : ""'
+  match:
+    resource:
+      group: billing.miloapis.com
+      resource: billingarrangementdeclines
+    verbs: [create]
+    conditions:
+      - name: not-platform
+        expression: 'actor.kind != "system"'
+  properties:
+    - name: name
+      expression: objectRef.name
+    - name: namespace
+      expression: objectRef.namespace
+    - name: application
+      expression: >-
+        has(object.spec) && has(object.spec.applicationRef) && has(object.spec.applicationRef.name)
+        ? object.spec.applicationRef.name : ""
+---
+# Billing creates most billing accounts itself, as a system actor, once an
+# organization's contact details are filled in. Those still count: the
+# account exists either way, and autoCreated tells them apart. Like other
+# add/remove pairs, both rules match every actor.
+apiVersion: analytics.miloapis.com/v1alpha1
+kind: TrackingRule
+metadata:
+  name: billing-account-created
+spec:
+  event: Billing Account Created
+  subject: Organization
+  groupId: 'objectRef.namespace.startsWith("organization-") ? objectRef.namespace.substring(13) : ""'
+  match:
+    resource:
+      group: billing.miloapis.com
+      resource: billingaccounts
+    verbs: [create]
+  properties:
+    - name: name
+      expression: objectRef.name
+    - name: namespace
+      expression: objectRef.namespace
+    - name: autoCreated
+      expression: >-
+        has(object.metadata) && has(object.metadata.annotations) &&
+        "billing.miloapis.com/auto-created" in object.metadata.annotations &&
+        object.metadata.annotations["billing.miloapis.com/auto-created"] == "true"
+    - name: changeSource
+      expression: 'actor.kind == "user" ? "human" : actor.kind == "serviceaccount" ? "automation" : "system"'
+---
+apiVersion: analytics.miloapis.com/v1alpha1
+kind: TrackingRule
+metadata:
+  name: billing-account-deleted
+spec:
+  event: Billing Account Deleted
+  subject: Organization
+  groupId: 'objectRef.namespace.startsWith("organization-") ? objectRef.namespace.substring(13) : ""'
+  match:
+    resource:
+      group: billing.miloapis.com
+      resource: billingaccounts
+    verbs: [delete]
+  properties:
+    - name: name
+      expression: objectRef.name
+    - name: namespace
+      expression: objectRef.namespace
+    - name: changeSource
+      expression: 'actor.kind == "user" ? "human" : actor.kind == "serviceaccount" ? "automation" : "system"'
