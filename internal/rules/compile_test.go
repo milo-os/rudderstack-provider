@@ -70,7 +70,7 @@ func TestCompile(t *testing.T) {
 		},
 		{
 			name:       "unknown variable",
-			properties: []analyticsv1alpha1.Property{{Name: "p", Expression: `request.name`}},
+			properties: []analyticsv1alpha1.Property{{Name: "p", Expression: `response.name`}},
 			wantErr:    `property "p"`,
 		},
 	}

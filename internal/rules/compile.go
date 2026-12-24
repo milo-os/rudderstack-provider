@@ -20,8 +20,11 @@ const (
 	VarUserAgent = "userAgent"
 	VarObjectRef = "objectRef"
 	VarObject    = "object"
-	VarTenant    = "tenant"
-	VarActor     = "actor"
+	// VarRequest is the body the actor sent. For a merge patch it holds only
+	// the fields they set, which object, the result, cannot show.
+	VarRequest = "request"
+	VarTenant  = "tenant"
+	VarActor   = "actor"
 	// VarConfig holds per-deployment settings rather than event data, such
 	// as staffPortalURL, so a rule can link to the right environment.
 	VarConfig = "config"
@@ -53,6 +56,7 @@ func NewEnv() (*cel.Env, error) {
 		cel.Variable(VarUserAgent, cel.StringType),
 		cel.Variable(VarObjectRef, cel.DynType),
 		cel.Variable(VarObject, cel.DynType),
+		cel.Variable(VarRequest, cel.DynType),
 		cel.Variable(VarTenant, cel.DynType),
 		cel.Variable(VarActor, cel.DynType),
 		cel.Variable(VarConfig, cel.MapType(cel.StringType, cel.StringType)),

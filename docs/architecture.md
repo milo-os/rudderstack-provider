@@ -77,8 +77,10 @@ change. See [`config/rules`](../config/rules).
 | `properties` | CEL values sent with the call; nothing else leaves the platform |
 
 CEL expressions can read `verb`, `user`, `userAgent`, `objectRef`, `object`,
-`tenant`, `actor` and `config`, and can use CEL's string extension functions
-(`split`, `substring`, `replace`, …). `config` holds deployment settings
+`request`, `tenant`, `actor` and `config`, and can use CEL's string extension
+functions (`split`, `substring`, `replace`, …). `object` is the result of the
+request and `request` is the body the actor sent, so a merge patch shows which
+fields they set. `config` holds deployment settings
 rather than event data: `config.staffPortalURL` is the staff portal's base URL
 from `--staff-portal-url`, empty when unset. The controller compiles every
 expression and sets the rule's `Ready` condition; rules that are not Ready are
@@ -141,6 +143,7 @@ event carries:
 | `Service Account Key Created` / `Service Account Key Deleted` | `identity.miloapis.com/serviceaccountkeys` | Automation wired up (a pipeline credential exists) |
 | `Payment Method Started` / `Payment Method Removed` | `billing.miloapis.com/paymentmethods` create/delete (the user starts adding a card) | Payment intent; abandoned cards with no later Attached |
 | `Payment Method Attached` (org; `anonymousId` = org) | Core `Event` with reason `PaymentMethodAttached`, recorded by stripe-provider when Stripe first confirms the card | Payment information completed |
+| `Default Payment Method Saved` | A person (`actor.kind == "user"`) patches `spec.defaultPaymentMethodRef` on a `billing.miloapis.com/billingaccounts` | Who finished the payment step. Missed when the console leaves the default to billing's controller, so `Payment Method Attached` still counts cards |
 | `Invoice Issued`, `Invoice Payment Succeeded`, `Invoice Payment Failed`, `Invoice Past Due`, `Invoice Voided`, `Invoice Marked Uncollectible`, `Invoice Sent`, `Payment Method Failed`, `Payment Method Expiring Soon`, `Payment Method Expired`, `Invoicing Past Due`, `Invoicing Current`, `Payment Terms Ended` (org; `anonymousId` = org; summary) | Core `Event` with the matching billing reason (`InvoiceIssued`, …) on an Invoice, PaymentMethod, BillingAccount or BillingArrangement, recorded by billing or stripe-provider; `summary` is the Event's message | Billing lifecycle: dunning, card expiry, terms ending |
 | `Invoice Terms Applied` (org) | `billing.miloapis.com/billingarrangementapplications` create, by the customer | Invoice terms requested |
 | `Invoice Terms Approved` / `Invoice Terms Declined` (org; `anonymousId` = org) | `billing.miloapis.com/billingarrangements` / `billingarrangementdeclines` create by staff, skipping `system` actors | Invoice terms decided |

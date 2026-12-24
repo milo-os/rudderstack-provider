@@ -78,3 +78,36 @@ spec:
       expression: 'has(object.involvedObject.name) ? object.involvedObject.name : ""'
     - name: namespace
       expression: objectRef.namespace
+---
+# Payment Method Attached names only the organization, so this rule says who
+# finished the payment step. Once a new card is Active, the console makes it
+# the account's default with the person's own merge patch, and billing refuses
+# a new default that is not Active. The rule reads the patch itself, so an
+# edit to the contact of an account that already has a card does not match,
+# and the person's patch still matches when billing's controller set the same
+# default first.
+#
+# Not every first card sends this: the console does not patch when the tab
+# closes before the card is Active, the card takes over 30 seconds to become
+# Active, or the billing page already shows the controller's default. No card details are sent.
+apiVersion: analytics.miloapis.com/v1alpha1
+kind: TrackingRule
+metadata:
+  name: default-payment-method-saved
+spec:
+  event: Default Payment Method Saved
+  groupId: 'objectRef.namespace.startsWith("organization-") ? objectRef.namespace.substring(13) : ""'
+  match:
+    resource:
+      group: billing.miloapis.com
+      resource: billingaccounts
+    # An update carries the whole account, so it cannot show what the person
+    # changed.
+    verbs: [patch]
+    conditions:
+      - name: person-sets-default-card
+        expression: >-
+          actor.kind == "user" &&
+          has(request.spec) && has(request.spec.defaultPaymentMethodRef) &&
+          has(request.spec.defaultPaymentMethodRef.name) &&
+          request.spec.defaultPaymentMethodRef.name != ""
