@@ -89,7 +89,22 @@ spec:
 #
 # Not every first card sends this: the console does not patch when the tab
 # closes before the card is Active, the card takes over 30 seconds to become
-# Active, or the billing page already shows the controller's default. No card details are sent.
+# Active, or the billing page already shows the controller's default. No card
+# details are sent.
+#
+# No trustworthy field in an audit event marks staff, so the rule cannot
+# skip them; userAgent can name the staff portal, but the client sets it.
+# Billing refuses a change of default card from the staff role (Billing
+# Account Editor), and refused requests are not tracked. Two staff requests
+# still send the event: one from staff who are also Billing Admin of the
+# organization, and one that names the card already set as default, which
+# billing allows because nothing changes. The event names whoever set the
+# card, so when someone else finishes the payment step for a customer,
+# nothing names that customer.
+#
+# request is filled only when the audit policy records request bodies. With
+# a Metadata policy this rule never matches, and nothing reports it. The
+# staging and production policies record them for billing.miloapis.com.
 apiVersion: analytics.miloapis.com/v1alpha1
 kind: TrackingRule
 metadata:

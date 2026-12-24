@@ -289,6 +289,13 @@ func TestSampleDefaultPaymentMethodNotSaved(t *testing.T) {
 	alice := map[string]any{"username": "alice@example.com", "uid": "u1"}
 	card := map[string]any{"defaultPaymentMethodRef": map[string]any{"name": "pm1"}}
 	for name, ev := range map[string]map[string]any{
+		// Billing refuses this change from the staff role, so the failed
+		// request is what keeps staff out. Nothing in the event marks them.
+		"staff set the card, billing refuses": func() map[string]any {
+			ev := billingAccountPatch(staff, card)
+			ev["responseStatus"] = map[string]any{"code": 422}
+			return ev
+		}(),
 		"staff edit the contact":     billingAccountPatch(staff, map[string]any{"contactInfo": map[string]any{"name": "Al"}}),
 		"default card cleared":       billingAccountPatch(alice, map[string]any{"defaultPaymentMethodRef": nil}),
 		"billing's controller":       billingAccountPatch(map[string]any{"username": "system:serviceaccount:billing-system:billing-controller-manager", "uid": "billing-sa"}, card),

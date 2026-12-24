@@ -80,9 +80,16 @@ CEL expressions can read `verb`, `user`, `userAgent`, `objectRef`, `object`,
 `request`, `tenant`, `actor` and `config`, and can use CEL's string extension
 functions (`split`, `substring`, `replace`, …). `object` is the result of the
 request and `request` is the body the actor sent, so a merge patch shows which
-fields they set. `config` holds deployment settings
-rather than event data: `config.staffPortalURL` is the staff portal's base URL
-from `--staff-portal-url`, empty when unset. The controller compiles every
+fields they set. `request` is filled only when the API server's audit policy
+records request bodies for the resource (level `Request` or
+`RequestResponse`). Under a `Metadata` policy it is empty, so a rule that needs
+it never matches, and nothing reports that. The staging and production policies
+record request bodies for `billing.miloapis.com`, which
+`Default Payment Method Saved` relies on.
+
+`config` holds deployment settings rather than event data:
+`config.staffPortalURL` is the staff portal's base URL from
+`--staff-portal-url`, empty when unset. The controller compiles every
 expression and sets the rule's `Ready` condition; rules that are not Ready are
 not evaluated.
 
