@@ -64,6 +64,7 @@ func Activation(e *audit.Event, s Settings) map[string]any {
 		VarUserAgent: e.UserAgent,
 		VarObjectRef: objectRef,
 		VarObject:    e.Object(),
+		VarRequest:   e.Request(),
 		VarTenant:    map[string]any{"type": tenant.Type, "name": tenant.Name},
 		VarActor:     map[string]any{"kind": e.ActorKind(s.ServiceAccountEmailSuffix)},
 		VarConfig:    map[string]any{"staffPortalURL": strings.TrimSuffix(s.StaffPortalURL, "/")},

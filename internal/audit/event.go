@@ -163,6 +163,15 @@ func (e *Event) Object() map[string]any {
 	return map[string]any{}
 }
 
+// Request returns the body the actor sent, or an empty map when there is none
+// or it is not a JSON object, such as a JSON Patch.
+func (e *Event) Request() map[string]any {
+	if e.RequestObject != nil {
+		return e.RequestObject
+	}
+	return map[string]any{}
+}
+
 // Timestamp is when the request was received, falling back to the stage
 // timestamp.
 func (e *Event) Timestamp() time.Time {

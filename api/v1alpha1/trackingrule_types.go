@@ -144,6 +144,8 @@ type Match struct {
 	//   - objectRef: the target (apiGroup, resource, namespace, name, uid)
 	//   - object: the response object, or the request object when the
 	//     response does not carry it
+	//   - request: the body the actor sent, e.g. only the changed fields of a
+	//     merge patch; empty when there is none or it is a JSON Patch
 	//   - tenant: the scope of the request (type, name)
 	//   - actor: who made the request (kind: user, serviceaccount or system)
 	//   - config: deployment settings (staffPortalURL)

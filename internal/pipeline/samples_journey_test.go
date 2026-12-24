@@ -258,6 +258,73 @@ func TestSampleBillingAccountDeleted(t *testing.T) {
 	}
 }
 
+// billingAccountPatch is user's merge patch of acme's billing account, with
+// spec as the patch's spec. The account already has a default card and holds
+// contact details that must not leave the platform.
+func billingAccountPatch(user, spec map[string]any) map[string]any {
+	ev := billingRequest("patch", "billingaccounts", "acme", user, map[string]any{
+		"metadata": map[string]any{"name": "acme"},
+		"spec": map[string]any{
+			"defaultPaymentMethodRef": map[string]any{"name": "pm1"},
+			"contactInfo":             map[string]any{"email": "alice@example.com", "name": "Alice"},
+		},
+	})
+	ev["requestObject"] = map[string]any{"spec": spec}
+	return ev
+}
+
+func TestSampleDefaultPaymentMethodSaved(t *testing.T) {
+	p, sub := sampleProcessor(t)
+	p.Handle(auditMsg(t, billingAccountPatch(
+		map[string]any{"username": "alice@example.com", "uid": "u1"},
+		map[string]any{"defaultPaymentMethodRef": map[string]any{"name": "pm1"}})))
+
+	c := callFor(t, sub, "Default Payment Method Saved")
+	if c.UserID != "u1" || c.AnonymousID != "" || c.Context["groupId"] != "acme" || len(c.Properties) != 0 {
+		t.Fatalf("call = %+v, want u1 in acme and no properties", c)
+	}
+}
+
+func TestSampleDefaultPaymentMethodNotSaved(t *testing.T) {
+	alice := map[string]any{"username": "alice@example.com", "uid": "u1"}
+	card := map[string]any{"defaultPaymentMethodRef": map[string]any{"name": "pm1"}}
+	for name, ev := range map[string]map[string]any{
+		"staff edit the contact":     billingAccountPatch(staff, map[string]any{"contactInfo": map[string]any{"name": "Al"}}),
+		"default card cleared":       billingAccountPatch(alice, map[string]any{"defaultPaymentMethodRef": nil}),
+		"billing's controller":       billingAccountPatch(map[string]any{"username": "system:serviceaccount:billing-system:billing-controller-manager", "uid": "billing-sa"}, card),
+		"customer's service account": billingAccountPatch(map[string]any{"username": "ci-p8emii@project-zdhcz.iam.datumapis.com", "uid": "sa-1"}, card),
+		"patch billing refused": func() map[string]any {
+			ev := billingAccountPatch(alice, card)
+			ev["responseStatus"] = map[string]any{"code": 422}
+			return ev
+		}(),
+		"update carrying the whole account": func() map[string]any {
+			ev := billingAccountPatch(alice, card)
+			ev["verb"] = "update"
+			return ev
+		}(),
+		"JSON Patch body": func() map[string]any {
+			ev := billingAccountPatch(alice, nil)
+			ev["requestObject"] = []any{map[string]any{"op": "replace", "path": "/spec/contactInfo/name", "value": "Al"}}
+			return ev
+		}(),
+	} {
+		t.Run(name, func(t *testing.T) {
+			p, sub := sampleProcessor(t)
+			p.Settings.ServiceAccountEmailSuffix = "iam.datumapis.com"
+			before := ruleErrors(t, "default-payment-method-saved")
+			p.Handle(auditMsg(t, ev))
+
+			if got := events(sub); slices.Contains(got, "Default Payment Method Saved") {
+				t.Fatalf("events = %v, want no Default Payment Method Saved", got)
+			}
+			if after := ruleErrors(t, "default-payment-method-saved"); after != before {
+				t.Fatalf("rule errors went from %v to %v", before, after)
+			}
+		})
+	}
+}
+
 // invitationPatch is the console's merge patch of an invitation's state, made
 // by user in their own user scope. conditions is the invitation's status.
 func invitationPatch(user map[string]any, state string, conditions []any) map[string]any {
